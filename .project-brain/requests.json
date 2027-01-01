@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "requests": [
+    {
+      "id": "RQ-001",
+      "items": [
+        "External model tool platform and adapters"
+      ],
+      "relation": "new-work",
+      "status": "linked",
+      "task": "PB-001",
+      "resume_task": ""
+    },
+    {
+      "id": "RQ-002",
+      "items": [
+        "Simple UI with microphone"
+      ],
+      "relation": "related",
+      "status": "linked",
+      "task": "PB-002",
+      "resume_task": ""
+    },
+    {
+      "id": "RQ-003",
+      "items": [
+        "Ayrı web istemcisi, proje, metin, mikrofon, dosya ve CLI Agent Pool, OpenAI, Claude, OpenCode, OpenRouter. Dış MCP kişisel sağlayıcıya erişemez."
+      ],
+      "relation": "new-work",
+      "status": "linked",
+      "task": "PB-003",
+      "resume_task": "PB-001"
+    }
+  ]
+}

@@ -2,9 +2,21 @@
   "id": "visual-threejs",
   "kind": "visual",
   "version": "1.0.0",
-  "capabilities": ["t2v", "i2v", "3d_camera", "lighting", "particles", "fog", "fast_preview"],
+  "capabilities": [
+    "t2v",
+    "i2v",
+    "3d_camera",
+    "lighting",
+    "particles",
+    "fog",
+    "fast_preview"
+  ],
   "cost": "free-local",
   "status": "ready",
-  "requirements": ["node>=22", "chrome-or-edge", "ffmpeg"],
-  "entrypoint": "three_stage.html"
+  "requirements": [
+    "node>=22",
+    "chrome-or-edge",
+    "ffmpeg"
+  ],
+  "entrypoint": "run.mjs"
 }

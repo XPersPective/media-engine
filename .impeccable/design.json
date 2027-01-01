@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2027-01-01T00:00:00Z",
+  "title": "Design System: Media Engine",
+  "extensions": {
+    "colorMeta": {
+      "canvas": { "role": "neutral", "displayName": "Tuval", "canonical": "#101414", "tonalRamp": ["#101414", "#1a201f", "#252d2b", "#303b39", "#465552", "#71817b", "#a6b6b1", "#edf6f2"] },
+      "accent": { "role": "primary", "displayName": "Mint vurgu", "canonical": "#99e8c7", "tonalRamp": ["#132b22", "#213b31", "#315d4c", "#4f8c70", "#99e8c7", "#b6f4dc", "#d5faeb", "#f2fdf8"] },
+      "error": { "role": "error", "displayName": "Hata", "canonical": "#ffb2ab", "tonalRamp": ["#351614", "#57221f", "#80332f", "#b34c45", "#ffb2ab", "#ffc5bf", "#ffddd9", "#fff4f2"] },
+      "warning": { "role": "warning", "displayName": "Uyarı", "canonical": "#f1ce8d", "tonalRamp": ["#342713", "#57401b", "#80602a", "#b18a45", "#f1ce8d", "#f5dcae", "#faebd0", "#fdf8ee"] }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Gövde", "purpose": "Arayüzün varsayılan metin sesi." },
+      "heading": { "displayName": "Panel başlığı", "purpose": "Bölüm başlıklarında kompakt vurgu." },
+      "label": { "displayName": "Denetim etiketi", "purpose": "Düğme ve kısa satır başlıklarında taranabilirlik." }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": [{ "name": "mobile", "value": "520px" }, { "name": "single-column", "value": "800px" }]
+  },
+  "components": [
+    { "name": "Birincil düğme", "kind": "button", "refersTo": "button-primary", "description": "Ana eylemi mint dolguyla öne çıkarır.", "html": "<button class=\"ds-button-primary\">Dosya yükle</button>", "css": ".ds-button-primary{min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:#99e8c7;color:#132b22;font:650 14px/1.25 'Segoe UI',system-ui,sans-serif}.ds-button-primary:hover{background:#b6f4dc}.ds-button-primary:focus-visible{outline:2px solid #99e8c7;outline-offset:3px}.ds-button-primary:active{background:#80d8b4}" },
+    { "name": "İkincil düğme", "kind": "button", "refersTo": "button-secondary", "description": "İkincil kayıt ve gezinme eylemleri.", "html": "<button class=\"ds-button-secondary\">Ses kaydet</button>", "css": ".ds-button-secondary{min-height:44px;padding:8px 12px;border:1px solid #465552;border-radius:8px;background:transparent;color:#edf6f2;font:650 14px/1.25 'Segoe UI',system-ui,sans-serif}.ds-button-secondary:hover{background:#202828}.ds-button-secondary:focus-visible{outline:2px solid #99e8c7;outline-offset:3px}.ds-button-secondary:active{background:#181e1e}" },
+    { "name": "Gezinme düğmesi", "kind": "nav", "description": "Sayfa seçimini ikon ve etiketle gösterir.", "html": "<button class=\"ds-nav\" aria-current=\"page\">Çalışma alanı</button>", "css": ".ds-nav{min-height:42px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#a6b6b1;font:600 14px 'Segoe UI',system-ui,sans-serif}.ds-nav:hover{background:#202828;color:#edf6f2}.ds-nav[aria-current]{background:#213b31;color:#99e8c7}.ds-nav:focus-visible{outline:2px solid #99e8c7;outline-offset:3px}.ds-nav:active{background:#181e1e}" },
+    { "name": "Panel", "kind": "card", "refersTo": "panel", "description": "İş, galeri ve girdi içeriklerini çerçeveler.", "html": "<section class=\"ds-panel\"><h2>İşler</h2></section>", "css": ".ds-panel{overflow:hidden;border:1px solid #303b39;border-radius:14px;background:#181e1e;color:#edf6f2}.ds-panel:hover{border-color:#465552}.ds-panel:focus-visible{outline:2px solid #99e8c7;outline-offset:3px}.ds-panel:active{background:#181e1e}" },
+    { "name": "Galeri boş durumu", "kind": "custom", "description": "İçerik yokken merkezi açıklama ve işaret alanı.", "html": "<div class=\"ds-empty\"><strong>Henüz çıktı yok</strong><p>Üretilen medya burada görünür.</p></div>", "css": ".ds-empty{display:grid;min-height:286px;place-content:center;justify-items:center;padding:24px;border:1px solid #27322f;border-radius:9px;background:#131818;color:#edf6f2;text-align:center}.ds-empty p{margin:5px 0 0;color:#a6b6b1;font:14px/1.55 'Segoe UI',system-ui,sans-serif}.ds-empty:focus-visible{outline:2px solid #99e8c7;outline-offset:3px}.ds-empty:active{background:#181e1e}" }
+  ],
+  "narrative": {
+    "northStar": "Sakin Operatör Konsolu",
+    "overview": "Arayüz, medya çıktılarının ve iş durumlarının hızlıca tarandığı yerel bir çalışma yüzeyidir. Koyu tonlar içerik için sakin bir zemin kurar; mint vurgu etkin gezinmeyi, ana eylemi ve klavye odağını birlikte işaretler. Bölümler tanıdık panel yapısını korur; süs yerine dosya, durum ve eylem görünürlüğü öne çıkar.",
+    "keyCharacteristics": ["Çıktı galerisi ve işler ana çalışma alanını oluşturur.", "Girdi paneli aynı ekranda dosya yükleme ve mikrofon kaydı sunar.", "Türkçe arayüzde protokol içeriği kaynak metniyle gösterilir."],
+    "rules": [],
+    "dos": ["Do **ana eylemde mint (`#99e8c7`) ve koyu mürekkep (`#132b22`) eşlemesini koru.**", "Do **klavye odağını 2 px mint dış çizgi ve 3 px boşlukla görünür tut.**", "Do **iş durumlarını metin ve renkle birlikte göster.**"],
+    "donts": ["Don't **gölge ekleyerek mevcut düz katmanlamayı değiştirme.**", "Don't **girdi ekleme ve mikrofon kaydını tek belirsiz eylemde birleştirme.**"]
+  }
+}

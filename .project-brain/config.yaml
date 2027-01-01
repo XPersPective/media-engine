@@ -1,0 +1,17 @@
+schema_version: 4
+skill_version: "4.0.6"
+protocol_version: "1"
+
+architecture:
+  mode: "single"
+
+git:
+  history_mode: "unknown"
+  commit: "ask"
+  push: "manual"
+
+commands:
+  test: "node --test"
+  lint: ""
+  build: ""
+

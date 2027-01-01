@@ -2,9 +2,18 @@
   "id": "audio-edgetts",
   "kind": "audio",
   "version": "1.0.0",
-  "capabilities": ["tts", "dialogue", "rms_envelope", "loudnorm_14lufs"],
+  "capabilities": [
+    "tts",
+    "dialogue",
+    "rms_envelope",
+    "loudnorm_14lufs"
+  ],
   "cost": "free-cloud",
   "status": "ready",
-  "requirements": ["python>=3.11", "edge-tts", "ffmpeg"],
-  "entrypoint": "make_audio.py"
+  "requirements": [
+    "python>=3.11",
+    "edge-tts",
+    "ffmpeg"
+  ],
+  "entrypoint": "run.mjs"
 }

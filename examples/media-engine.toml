@@ -1,0 +1,3 @@
+[mcp_servers.media-engine]
+command = "node"
+args = ["D:/repositories/media-engine/core/mcp.mjs"]

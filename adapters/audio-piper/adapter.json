@@ -2,9 +2,16 @@
   "id": "audio-piper",
   "kind": "audio",
   "version": "0.1.0",
-  "capabilities": ["tts", "offline", "rms_envelope"],
+  "capabilities": [
+    "tts",
+    "offline",
+    "rms_envelope"
+  ],
   "cost": "free-local",
-  "status": "slot",
-  "requirements": ["piper-tts", "tr_TR-model"],
-  "entrypoint": "README.md"
+  "status": "ready",
+  "requirements": [
+    "piper-tts",
+    "tr_TR-model"
+  ],
+  "entrypoint": "run.mjs"
 }

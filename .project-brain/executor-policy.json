@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "execution": {
+    "source": "native-cheap"
+  },
+  "review": {
+    "source": "native-cheap"
+  },
+  "scheduling": {
+    "mode": "parallel",
+    "max_parallel": 3,
+    "auto": false
+  },
+  "origin": "user",
+  "quota_recovery": {
+    "enabled": true,
+    "threshold_percent": 10
+  },
+  "relay": {
+    "enabled": false,
+    "threshold_percent": 10,
+    "candidates": [],
+    "max_handoffs": 50
+  },
+  "note": "User confirmed session policy"
+}

@@ -1,0 +1,14 @@
+{
+  "protocol": 1,
+  "next": "Independent review -> accept",
+  "failing": "",
+  "dirty": "BLUEPRINT.md, MEDIA-ENGINE-TR.md, README.md, adapters/analysis-ffmpeg/adapter.json, adapters/analysis-ffmpeg/run.mjs; inspect git status for the complete dirty set",
+  "strategy": "review_pending",
+  "attempt": "c8b1cf97173228f0",
+  "repeats": 0,
+  "contract": "49e074458c8fa64d",
+  "usage": {
+    "checks": 2,
+    "seconds": 70.703
+  }
+}

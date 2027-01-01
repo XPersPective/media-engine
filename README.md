@@ -1,32 +1,62 @@
-# media-engine
+# Media Engine
 
-Adaptör tabanlı, ücretsiz ve yerel çok modlu medya üretim motoru (kurgu stüdyosu / NLE değil; ön üretim ve büyük model devir arayüzü).
+Kullanıcı kendi harici modeliyle konuşur. Model işi küçük adımlara ayırır, bu araçları çağırır, sonucu inceler ve kullanıcıya verir. Yerel motorun içinde LLM, doğal dil yönlendiricisi veya sağlayıcı anahtarı yoktur.
 
-Başlamadan önce **[BLUEPRINT.md](BLUEPRINT.md)** dosyasını okuyun; içinde kopyala-yapıştır **Master Prompt**, mimari akış diyagramı ve **Faz 0 → Faz 4** yol haritası vardır.
+## Hemen başla
 
-## Klasör Yapısı
+Node.js 22.13+ (bu çalışma alanında 24.7), FFmpeg ve ffprobe gerekir. Çizim için Chrome veya Edge, final render için Blender 5.3, çevrimiçi konuşma için edge-tts kullanılır. Eksik adaptörler katalogda görünür.
 
-| Klasör | İçerik |
-|---|---|
-| `BLUEPRINT.md` | Master Prompt, mimari plan, yol haritası, gömülü `cels.js` |
-| `core/schema/` | `job-request.schema.json`, `adapter.schema.json` sözleşmeleri |
-| `engines/canvas2d/` | MIT `core.js`, `studio.js`, `cels.js`, `LICENSE` |
-| `adapters/visual-canvas2d/` | `export.cjs` (`--video`, `--audio`, `subtitles.srt`, `contact.png`, `lighting`), `board.cjs` |
-| `adapters/visual-charai/` | `char.js`, `char-painted.js` (Apache 2.0 + CC BY 4.0 karakterler) |
-| `adapters/visual-threejs/` | `three_stage.html` + yerel `vendor/three.module.js` |
-| `adapters/visual-blender/` | `blender_render.py` (Blender 5.3.1 EEVEE headless) |
-| `adapters/audio-edgetts/` | `make_audio.py` (ücretsiz Türkçe TTS + `-14 LUFS` + `24 fps` RMS zarf) |
-| `adapters/audio-piper/` | Çevrimdışı açık kaynak TTS adaptör slotu |
-| `adapters/audio-foley/` | Prosedürel ortam/efekt adaptör slotu |
-| `adapters/audio-clone/` | İsteğe bağlı açık kaynak ses klonlama adaptör slotu |
-| `adapters/analysis-ffmpeg/` | FFmpeg / ffprobe analiz & mux adaptör tanımı |
-| `protocols/` | "Skill içinde skill" protokol kataloğu (`story-animatic` v2.1, `cinematic-pipeline`, şablon yuvaları) |
-| `examples/` | `eski-firinin-anahtari` (sesli 6 planlık konuşmalı örnek) ve `yagmurun-altinda` (Three.js + Blender `scene.json` hattı) |
-| `ui/` | Faz 2 tek prompt web arayüzü alanı |
-| `outputs/` | Geçici iş çıktıları (`.gitignore`'dadır) |
+```powershell
+npm ci
+npm start
+```
 
-## Atıf / Lisanslar
-- `engines/canvas2d/` (`core.js`, `studio.js`, `cels.js`): MIT (Alexey Fateev).
-- `adapters/visual-charai/` hazır karakterleri: CC BY 4.0 — paylaşılan videolarda açıklamaya ekleyin:
-  `Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)`
-- Blender (GPL), Three.js (MIT), FFmpeg (LGPL/GPL).
+[Paneli aç](http://127.0.0.1:4183). **Dosya yükle** veya **Ses kaydet** ile kaynak ekle. Ses kaydını dinle ve **Girdilere ekle** ile kaydet. Bu, harici model için ses dosyasıdır. Konuşmanın ne anlama geldiğini harici model değerlendirir. Panel çalışmasa da CLI ve MCP araçları kullanılabilir.
+
+```powershell
+node core/cli.mjs state
+node core/cli.mjs describe visual-canvas2d
+node core/cli.mjs run examples/jobs/turnaround.json
+node core/cli.mjs run examples/jobs/rain.json
+node core/cli.mjs status IS_KIMLIGI
+node core/cli.mjs zip IS_KIMLIGI sonuc.zip
+npm test
+```
+
+İlk örnek çizilmiş dört görünüş, 6 saniye video, gürültü tabanlı ses ve birleştirilmiş MP4 üretir. İkinci örnek aynı yağmurlu sahneyi Three.js, Blender ve CharAI ile işler. [Konuşma örneği](examples/jobs/speech.json) ağ izni içerir ve çalıştırılırsa metni Edge TTS'ye gönderir. Tüm süreçlerde `MEDIA_OFFLINE=1` ayarı bu adaptörü kapatır. `CHROME_PATH`, `BLENDER_PATH`, `PIPER_MODEL` mutlak dosya yolu alır. Piper için ayrıca PATH üzerinde piper bulunmalıdır.
+
+## Harici modele bağla
+
+MCP stdio destekleyen istemciye aşağıdaki sunucuyu ekle. Konum değişirse mutlak yolu güncelle. İstemciyi yeniden bağla. Aynı makinede çalışan güvenilir istemciler için tasarlandı.
+
+```json
+{
+  "mcpServers": {
+    "media-engine": {
+      "command": "node",
+      "args": ["D:/repositories/media-engine/core/mcp.mjs"]
+    }
+  }
+}
+```
+
+TOML kullanan istemci için [örnek](examples/media-engine.toml). MCP aracı görünmüyorsa aynı repoya erişebilen ajan CLI kullanabilir. [Harici model talimatı ve sözleşmeler](BLUEPRINT.md).
+
+## Yerel HTTP
+
+- `GET /api/state` son 25 iş, 100 girdi, adaptörler ve protokoller.
+- `GET /api/adapters/{id}`, `GET /api/protocols/{id}?file=SKILL.md`.
+- `POST /api/upload?name=ornek.png` ham dosya gövdesi, en fazla 256 MiB.
+- `POST /api/jobs` JSON planı. `GET /api/jobs/{id}`, `/plan`, `/zip` ile izle.
+- `POST /api/jobs/{id}/cancel` veya `/retry`. Tamamlanmış adımlar korunur.
+- `GET /api/assets/{id}` önizleme, `?download` indirme. Bayt aralıklarını destekler.
+
+HTTP yalnız 127.0.0.1 üzerinde çalışır. Aynı makinedeki süreçler bu depoya erişebilir. İnternete açma. Varsayılan depo `outputs/` altındadır. Farklı projeleri ayırmak için tüm taşıyıcılara aynı `MEDIA_HOME` mutlak yolunu ver. Dosyalar otomatik silinmez. Yerel SQLite, FFmpeg ve tarayıcı işlemleri kullanıcı hesabının haklarıyla çalışır.
+
+## Lisanslar
+
+Canvas 2D çekirdeği MIT, Alexey Fateev. [Lisans](engines/canvas2d/LICENSE). CharAI içeren paylaşımlara şu atfı ekle.
+
+> Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)
+
+Three.js MIT, Blender GPL, FFmpeg derlemesine göre LGPL/GPL. Eski örnek betiklerinin bazıları makineye özgü yollar içerir. Güncel giriş noktaları `core/` altındadır.

@@ -1,0 +1,8 @@
+{
+  "contract": "5552e74cd0190376",
+  "epoch": "5a5deb30d863c485",
+  "independent": false,
+  "intent": "1c87bbca897f3dd2",
+  "note": "Personal HTTP loopback, approval and isolated stdio client implemented",
+  "protocol": 1
+}

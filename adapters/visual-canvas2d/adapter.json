@@ -2,9 +2,23 @@
   "id": "visual-canvas2d",
   "kind": "visual",
   "version": "2.1.0",
-  "capabilities": ["t2i", "i2i", "t2v", "i2v", "turnaround", "transparent_png", "contact_strip", "dialogue_srt"],
+  "capabilities": [
+    "t2i",
+    "i2i",
+    "t2v",
+    "i2v",
+    "turnaround",
+    "transparent_png",
+    "contact_strip",
+    "dialogue_srt"
+  ],
   "cost": "free-local",
   "status": "ready",
-  "requirements": ["node>=22", "puppeteer-core", "chrome-or-edge", "ffmpeg"],
-  "entrypoint": "export.cjs"
+  "requirements": [
+    "node>=22",
+    "puppeteer-core",
+    "chrome-or-edge",
+    "ffmpeg"
+  ],
+  "entrypoint": "run.mjs"
 }

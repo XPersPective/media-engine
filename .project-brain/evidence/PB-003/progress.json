@@ -1,0 +1,14 @@
+{
+  "protocol": 1,
+  "next": "Review passed on current digest; run `accept` and commit",
+  "failing": "",
+  "dirty": "package.json, studio/README.md, studio/media.mjs, studio/providers.mjs, studio/public/app.js, studio/public/index.html, studio/public/style.css, studio/server.mjs, studio/verify.mjs, test/studio.test.mjs",
+  "strategy": "review",
+  "attempt": "d2d6107de315b679",
+  "repeats": 0,
+  "contract": "5552e74cd0190376",
+  "usage": {
+    "checks": 7,
+    "seconds": 441.139
+  }
+}

@@ -1,15 +1,30 @@
 {
   "name": "media-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Adapter-based local multimodal media generation engine (prompt/image/video/audio -> images, multi-angle assets, videos, synced audio).",
   "license": "MIT",
   "scripts": {
-    "validate:blueprint": "node -e \"console.log('media-engine scaffold ready. See BLUEPRINT.md for Master Prompt and roadmap.')\"",
     "export:canvas2d": "node adapters/visual-canvas2d/export.cjs",
-    "pipeline:3d": "node examples/yagmurun-altinda/pipeline.mjs"
+    "pipeline:3d": "node examples/yagmurun-altinda/pipeline.mjs",
+    "start": "node core/cli.mjs serve",
+    "mcp": "node core/mcp.mjs",
+    "test": "node --test",
+    "media": "node core/cli.mjs",
+    "studio": "node studio/server.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "puppeteer-core": "^24.43.1",
+    "sharp": "^0.35.6",
+    "yazl": "^3.3.1",
+    "zod": "^3.25.76",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
   }
 }

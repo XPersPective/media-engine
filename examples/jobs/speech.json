@@ -1,0 +1,14 @@
+{
+  "title": "Türkçe konuşma",
+  "steps": [
+    {
+      "id": "voice",
+      "adapter": "audio-edgetts",
+      "operation": "tts",
+      "params": {
+        "text": "Çay hazır.",
+        "allowNetwork": true
+      }
+    }
+  ]
+}

@@ -2,9 +2,19 @@
   "id": "visual-charai",
   "kind": "visual",
   "version": "1.0.0",
-  "capabilities": ["t2v", "i2v", "acting", "lip_sync", "animals", "painted_humans", "transparent_png"],
+  "capabilities": [
+    "t2v",
+    "i2v",
+    "acting",
+    "lip_sync",
+    "animals",
+    "painted_humans",
+    "transparent_png"
+  ],
   "cost": "free-local",
   "status": "ready",
-  "requirements": ["chrome-or-edge"],
-  "entrypoint": "char.js"
+  "requirements": [
+    "chrome-or-edge"
+  ],
+  "entrypoint": "run.mjs"
 }

@@ -1,0 +1,35 @@
+{
+  "title": "Yağmurun Altında",
+  "steps": [
+    {
+      "id": "threejs",
+      "adapter": "visual-threejs",
+      "operation": "render",
+      "params": {
+        "width": 960,
+        "height": 540,
+        "time": 6.5
+      }
+    },
+    {
+      "id": "blender",
+      "adapter": "visual-blender",
+      "operation": "render",
+      "params": {
+        "width": 960,
+        "height": 540,
+        "time": 6.5
+      }
+    },
+    {
+      "id": "charai",
+      "adapter": "visual-charai",
+      "operation": "render",
+      "params": {
+        "width": 960,
+        "height": 540,
+        "time": 6.5
+      }
+    }
+  ]
+}
