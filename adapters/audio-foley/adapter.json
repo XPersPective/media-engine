@@ -1,0 +1,10 @@
+{
+  "id": "audio-foley",
+  "kind": "audio",
+  "version": "0.1.0",
+  "capabilities": ["sfx", "ambience", "procedural"],
+  "cost": "free-local",
+  "status": "slot",
+  "requirements": ["python>=3.11"],
+  "entrypoint": "README.md"
+}

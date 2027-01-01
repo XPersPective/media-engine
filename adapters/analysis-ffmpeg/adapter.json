@@ -1,0 +1,10 @@
+{
+  "id": "analysis-ffmpeg",
+  "kind": "analysis",
+  "version": "1.0.0",
+  "capabilities": ["frame_extract", "concat", "mux_audio", "loudnorm", "ffprobe_verify"],
+  "cost": "free-local",
+  "status": "ready",
+  "requirements": ["ffmpeg", "ffprobe"],
+  "entrypoint": "ffprobe"
+}

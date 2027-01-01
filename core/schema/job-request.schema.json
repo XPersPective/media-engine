@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "JobRequest",
+  "type": "object",
+  "required": ["jobId", "mode", "prompt", "output"],
+  "properties": {
+    "jobId": { "type": "string" },
+    "mode": { "type": "string", "enum": ["t2i", "i2i", "v2i", "extract", "turnaround", "t2v", "i2v", "v2v", "tts", "sfx", "voice_clone", "dub_sync", "batch"] },
+    "prompt": { "type": "string" },
+    "protocol": { "type": ["string", "null"] },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "videos": { "type": "array", "items": { "type": "string" } },
+        "audio": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "adapters": {
+      "type": "object",
+      "properties": {
+        "visual": { "type": ["string", "null"] },
+        "audio": { "type": ["string", "null"] },
+        "analysis": { "type": ["string", "null"] }
+      }
+    },
+    "output": {
+      "type": "object",
+      "required": ["types"],
+      "properties": {
+        "types": { "type": "array", "items": { "type": "string", "enum": ["image", "video", "audio", "subtitles", "manifest"] } },
+        "format": { "type": "string" },
+        "transparent": { "type": "boolean" },
+        "count": { "type": "integer", "minimum": 1 },
+        "views": { "type": "array", "items": { "type": "string" } },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "fps": { "type": "integer" },
+        "durationSec": { "type": ["number", "null"] }
+      }
+    },
+    "lighting": { "type": "object" }
+  }
+}

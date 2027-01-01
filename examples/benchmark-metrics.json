@@ -1,0 +1,50 @@
+{
+  "items": {
+    "canvasOnly": {
+      "label": "#1 Saf Canvas 2D",
+      "file": "bench_01_canvas_only.mp4",
+      "durationSec": 10,
+      "frames": 240,
+      "renderSec": 15.9,
+      "sizeMB": 1.9,
+      "fpsRender": 15.13
+    },
+    "charaiHybrid": {
+      "label": "#2 CharAI+Canvas",
+      "file": "bench_02_charai_hybrid.mp4",
+      "durationSec": 10,
+      "frames": 240,
+      "renderSec": 106.5,
+      "sizeMB": 2.65,
+      "fpsRender": 2.25
+    },
+    "charaiOnly": {
+      "label": "#3 Sadece CharAI",
+      "file": "bench_03_charai_only.mp4",
+      "durationSec": 10,
+      "frames": 240,
+      "renderSec": 106.9,
+      "sizeMB": 0.54,
+      "fpsRender": 2.25
+    },
+    "threejs": {
+      "label": "#4 Three.js 3D+2.5D",
+      "file": "bench_04_threejs.mp4",
+      "durationSec": 10,
+      "frames": 240,
+      "renderSec": 13,
+      "sizeMB": 3.55,
+      "fpsRender": 18.4
+    },
+    "mromidev": {
+      "label": "#5 Animated Shorts (mromidev)",
+      "file": "bench_05_mromidev.mp4",
+      "durationSec": 10,
+      "frames": 240,
+      "renderSec": 30.2,
+      "sizeMB": 3.25,
+      "fpsRender": 7.94
+    }
+  },
+  "charaiExportSec": 97.3
+}

@@ -1,0 +1,84 @@
+{
+  "title": "Yağmurun Altında",
+  "duration": 12.0,
+  "fps": 24,
+  "width": 1280,
+  "height": 720,
+  "mood": {
+    "preset": "gloomy_rain",
+    "skyTop": "#070c18",
+    "skyHorizon": "#1d293d",
+    "fogColor": "#152033",
+    "fogDensity": 0.029,
+    "lampColor": "#ffbe6b",
+    "lampPosition": [1.55, 0, -0.55],
+    "lampHeight": 4.45,
+    "rainCount": 1800,
+    "lightningAt": 5.6,
+    "letterbox": 2.39,
+    "warmKey": 0.95
+  },
+  "actors": {
+    "stage": { "width": 1280, "height": 720, "zoom": 195, "at": 700, "ground": 610 },
+    "script": [
+      "film \"Yagmurun Altinda\" 12s",
+      "actor Mara = painted mara at 320 facing right",
+      "actor Emil = painted emil at 1080 facing left",
+      "0.0  Mara: walk(to=595)",
+      "0.4  Emil: walk(to=810)",
+      "3.2  Mara: turn(to=threequarter), face(sad)",
+      "4.3  Emil: turn(to=threequarter), face(neutral)",
+      "5.8  Mara: face(surprised)",
+      "6.4  Emil: wave()",
+      "7.2  Mara: face(happy)",
+      "7.6  Mara: nod()",
+      "8.4  Emil: face(happy)",
+      "8.9  Mara: wave()",
+      "9.8  Emil: nod()"
+    ],
+    "planeWidth": 10.6,
+    "planeHeight": 5.96,
+    "planeZ": 0.15
+  },
+  "shots": [
+    {
+      "name": "Geniş giriş — ıslak sokak",
+      "t0": 0.0,
+      "t1": 4.0,
+      "camFrom": [-2.0, 2.0, 12.2],
+      "camTo": [-0.75, 1.88, 10.4],
+      "lookFrom": [0.1, 1.9, 0.0],
+      "lookTo": [0.35, 1.9, 0.0],
+      "lens": 38,
+      "fstop": 3.5
+    },
+    {
+      "name": "Orta plan — karşılaşma ve şimşek",
+      "t0": 4.0,
+      "t1": 8.4,
+      "camFrom": [0.55, 1.65, 7.6],
+      "camTo": [0.18, 1.62, 6.85],
+      "lookFrom": [0.22, 1.65, 0.0],
+      "lookTo": [0.24, 1.68, 0.0],
+      "lens": 50,
+      "fstop": 2.4
+    },
+    {
+      "name": "Yavaş uzaklaşma — sıcak ışık",
+      "t0": 8.4,
+      "t1": 12.0,
+      "camFrom": [0.2, 1.75, 8.0],
+      "camTo": [1.45, 2.15, 11.4],
+      "lookFrom": [0.4, 1.85, 0.0],
+      "lookTo": [0.55, 1.9, 0.0],
+      "lens": 38,
+      "fstop": 3.2
+    }
+  ],
+  "captions": [
+    { "t0": 0.6, "t1": 3.7, "text": "Akşam yağmuru eski taş sokağı yıkarken, lamba yalnız başına yanıyordu." },
+    { "t0": 4.2, "t1": 8.1, "text": "Bir an gökyüzü aydınlandı; beklenen gölge ışığın içine adım attı." },
+    { "t0": 8.6, "t1": 11.4, "text": "İki insan tek bir sıcak halkanın içinde durdu ve gece biraz olsun hafifledi." }
+  ],
+  "credit": "Characters: CharAI by riponcm, https://github.com/riponcm/CharAI (CC BY 4.0)"
+}

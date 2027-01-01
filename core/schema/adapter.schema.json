@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AdapterManifest",
+  "type": "object",
+  "required": ["id", "kind", "version", "capabilities", "cost", "status"],
+  "properties": {
+    "id": { "type": "string" },
+    "kind": { "type": "string", "enum": ["visual", "audio", "analysis"] },
+    "version": { "type": "string" },
+    "capabilities": { "type": "array", "items": { "type": "string" } },
+    "cost": { "type": "string", "enum": ["free-local", "free-cloud", "paid-api"] },
+    "status": { "type": "string", "enum": ["ready", "slot"] },
+    "requirements": { "type": "array", "items": { "type": "string" } },
+    "entrypoint": { "type": "string" }
+  }
+}

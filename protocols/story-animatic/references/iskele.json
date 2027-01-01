@@ -1,0 +1,31 @@
+{
+  "version": 2, "title": "Üç düdük", "fps": 24, "frames": 192, "width": 1280, "height": 720,
+  "source": "İskelede üç kez düdük öttü. O elini sallamadı.",
+  "intent": "İlk iki düdükte seyirci bir selam bekler. Üçüncüden sonraki sessizlikte iki elin de aşağıda kaldığını fark eder.",
+  "axis": "İskele soldan sağa uzanır. Kişi sol üçte, bakış sağa, düdüğün kaynağı kadraj dışında.",
+  "style": "Mat guaj, ince mürekkep konturları, kurşuni su ve lacivert kumaş.",
+  "avoid": "El kaldırma, el sallama, yüz gösterme, tekne, ikinci kişi, yazı ve anlatıcı ekleme.",
+  "adaptation": [
+    {"status":"verilen","detail":"İskele, üç düdük ve el sallamayan kişi.","source":"Kullanıcının pasajı","shots":["P01"]},
+    {"status":"yorum","detail":"Düdük aralıkları, palto ve soluk ışık görsel yorumdur. Kişinin kimliği, nedeni ve baktığı şey açık kalır.","shots":["P01"]}
+  ],
+  "refs": [
+    {"id":"kisi","role":"identity","title":"Bekleyen","prompt":"Arkadan tam boy, yedi baş boyunda dar omuzlu insan. Düz lacivert palto, sağ manşette tek beyaz dikiş, iki çıplak el yanda."},
+    {"id":"iskele","role":"setting","title":"İskele","prompt":"Boş ahşap iskele, sağa uzanan ıslak tahtalar, açık kurşuni su, puslu ufuk."}
+  ],
+  "soundCues": [
+    {"start":24,"end":36,"cue":"Kadraj dışından tek düdük"},
+    {"start":60,"end":72,"cue":"Aynı düdük"},
+    {"start":96,"end":108,"cue":"Aynı düdük, ardından sessizlik"}
+  ],
+  "shots": [{
+    "id":"P01","start":0,"hero":118,"end":192,"title":"Eller",
+    "intent":"Seyirci iki eli kesintisiz izleyebilsin. Düdük bittiğinde beklentiyi kesmeyle dağıtma.",
+    "camera":{"lensMm":50,"scale":"Diz plan","angle":"Arkadan, sağa 15 derece, göğüs hizası, yatay","move":"Sabit","focus":"Manşetler ve iki el"},
+    "light":"Sağ üstten yumuşak soğuk gün ışığı, eller koyu paltoya karşı açık.",
+    "image":"Islak iskelede sol üçte sırtı dönük dar omuzlu tek kişi sağa doğru açık suya bakıyor. Lacivert paltonun sağ manşetinde tek beyaz dikiş. Her iki el de kalça hizasında, parmakları gevşek ve bütünüyle görünür.",
+    "motion":"İlk dört saniye su hafifçe kıpırdar. 4,5 ile 5 saniye arasında omuzlar bir nefesle hafifçe iner. Son üç saniyede yine yalnız su hareket eder. İki el de sekiz saniye boyunca kalça hizasında sabit kalır.",
+    "continuity":"Bakış sağda, dikiş sağ manşette, eller her karede ayrı ayrı okunur.",
+    "refs":["kisi","iskele"]
+  }]
+}

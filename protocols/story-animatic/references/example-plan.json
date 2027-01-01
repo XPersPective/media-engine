@@ -1,0 +1,46 @@
+{
+  "version": 2,
+  "title": "Üçüncü tabak",
+  "fps": 24,
+  "frames": 120,
+  "width": 1280,
+  "height": 720,
+  "source": "Özgün örnek. Bir kişi üçüncü tabağı sofraya koymaktan vazgeçer.",
+  "intent": "Eksiklik, elin yarıda kalan hareketinden anlaşılsın.",
+  "axis": "Pencere solda, kişi sağda. El sağdan sola uzanır.",
+  "style": "Two-dimensional ink and ochre gouache. Soft left window light, slate blue shadows.",
+  "avoid": "No lettering or added people. Preserve the two plates on the table.",
+  "refs": [
+    {
+      "id": "tabak",
+      "title": "Porselen tabak",
+      "role": "prop",
+      "prompt": "Ivory porcelain, a single thin cobalt ring, one tiny crescent chip at the rim."
+    }
+  ],
+  "shots": [
+    {
+      "id": "P01",
+      "start": 0,
+      "hero": 61,
+      "end": 120,
+      "title": "Duraksama",
+      "intent": "Üçüncü kişiye yer açma alışkanlığı.",
+      "camera": {
+        "lensMm": 50,
+        "scale": "detay",
+        "angle": "Yandan hafif yukarıdan",
+        "move": "Sabit",
+        "focus": "El ve tabak kenarı"
+      },
+      "light": "Yumuşak sol pencere. Gölgeler sağa.",
+      "image": "One hand holds a chipped plate above an empty place beside two matching plates.",
+      "motion": "The hand lowers the free plate. Pause before contact. Withdraw it slowly to the right. The two plates on the table stay still.",
+      "direction": "Fixed camera looking slightly down. Focus on the fingertips and rim. Soft light from the left, cast shadow to the right.",
+      "continuity": "İki tabak masada kalır. Eldeki üçüncü tabak yere değmez.",
+      "refs": [
+        "tabak"
+      ]
+    }
+  ]
+}

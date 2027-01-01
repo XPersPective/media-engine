@@ -1,0 +1,15 @@
+{
+  "name": "media-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adapter-based local multimodal media generation engine (prompt/image/video/audio -> images, multi-angle assets, videos, synced audio).",
+  "license": "MIT",
+  "scripts": {
+    "validate:blueprint": "node -e \"console.log('media-engine scaffold ready. See BLUEPRINT.md for Master Prompt and roadmap.')\"",
+    "export:canvas2d": "node adapters/visual-canvas2d/export.cjs",
+    "pipeline:3d": "node examples/yagmurun-altinda/pipeline.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

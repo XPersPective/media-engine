@@ -1,0 +1,12 @@
+node_modules/
+outputs/
+*.mp4
+*.webm
+*.wav
+*.mp3
+blender_frames/
+frames_char/
+frames_charai/
+stills/
+.DS_Store
+Thumbs.db

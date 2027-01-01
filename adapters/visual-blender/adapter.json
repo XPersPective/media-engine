@@ -1,0 +1,10 @@
+{
+  "id": "visual-blender",
+  "kind": "visual",
+  "version": "1.0.0",
+  "capabilities": ["t2v", "i2v", "3d_camera", "real_shadows", "dof_bokeh", "eevee_final"],
+  "cost": "free-local",
+  "status": "ready",
+  "requirements": ["blender>=5.0", "ffmpeg"],
+  "entrypoint": "blender_render.py"
+}

@@ -1,0 +1,10 @@
+{
+  "id": "audio-clone",
+  "kind": "audio",
+  "version": "0.1.0",
+  "capabilities": ["voice_clone", "tts", "rms_envelope"],
+  "cost": "free-local",
+  "status": "slot",
+  "requirements": ["python>=3.11", "open-source-clone-backend"],
+  "entrypoint": "README.md"
+}

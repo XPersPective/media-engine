@@ -1,0 +1,367 @@
+{
+  "version": 2.1,
+  "title": "Eski Fırının Anahtarı",
+  "fps": 24,
+  "frames": 492,
+  "width": 1280,
+  "height": 640,
+  "source": "İlk yüklenen fırın/nine/çocuk/anahtar sahnesinden uyarlanan sesli Türkçe 2D sinematik animatik.",
+  "intent": "Dedenin bıraktığı eski anahtar bir eşya değil, karanlık gecelerde devredilen sıcak bir ışıktır.",
+  "style": "Warm painterly 2D illustrated animation. Hand-shaped tapered dark espresso ink contours, subtle cold-press paper grain. Palette: terracotta apron, amber wood-oven firelight (2200K), warm cream plaster, aged oak timber, cool slate shadow bounce (5200K).",
+  "axis": "180° eksen kilidi: Fırın ve Ali solda, Nene sağda, ağır ahşap kapı en sağda. P02 ve P05 Nene’ye, P04 Ali’ye bakış eşleşmesiyle kesilir.",
+  "avoid": "Keep Nene's silver bun, red apron, Ali's tilted flat cap, blue shirt and navy vest, oven shape and iron key design identical across all shots. No modern electric fixtures, no extra characters, no sudden camera jumps.",
+  "refs": [
+    {
+      "id": "nene-side",
+      "title": "Nene · yarım boy",
+      "role": "identity",
+      "prompt": "Warm elderly baker grandmother, silver hair tied in a neat high bun, gentle crow's-feet wrinkles, kind brown eyes, brown knitted cardigan, terracotta baker's apron with subtle flour dusting, calm wise smile."
+    },
+    {
+      "id": "nene-front",
+      "title": "Nene · önden yakın",
+      "role": "identity",
+      "prompt": "Same elderly grandmother facing forward, soft amber firelight on the left side of her face and silver bun, warm catchlight in brown eyes, gentle smile lines."
+    },
+    {
+      "id": "ali-side",
+      "title": "Ali · üç çeyrek",
+      "role": "identity",
+      "prompt": "Young boy wearing a tilted brown wool flat cap, tousled dark hair, dusty blue collared shirt under a knitted navy vest, wide expressive dark eyes reflecting warm orange firelight."
+    },
+    {
+      "id": "key",
+      "title": "Eski demir anahtar",
+      "role": "prop",
+      "prompt": "Ornate hand-forged antique iron key with round bow, collar ring, long worn shaft and notched double teeth catching warm amber firelight."
+    },
+    {
+      "id": "bakery",
+      "title": "Taş fırın mutfak (boş dekor)",
+      "role": "setting",
+      "prompt": "Cozy rustic European stone bakery interior with arched brick wood-fired oven on the left, wooden peels, oak counter with scored loaf, woven basket and linen flour jar, shelf of jars, and heavy paneled oak door on the far right."
+    }
+  ],
+  "dialogue": [
+    {
+      "speaker": "Nene",
+      "text": "Bu anahtarı iyi sakla, Ali. Deden onu en karanlık gecelerde kullanırdı.",
+      "start": 48,
+      "end": 220
+    },
+    {
+      "speaker": "Ali",
+      "text": "Peki kapının ardında ne var, nene?",
+      "start": 238,
+      "end": 319
+    },
+    {
+      "speaker": "Nene",
+      "text": "Büyüyünce kendi ışığını orada bulacaksın.",
+      "start": 338,
+      "end": 431
+    }
+  ],
+  "soundCues": [
+    {
+      "cue": "Sıcak taş fırın çıtırtısı (tüm film)",
+      "start": 0,
+      "end": 492
+    },
+    {
+      "cue": "Anahtarın demir tınısı (hafif)",
+      "start": 185,
+      "end": 215
+    }
+  ],
+  "shots": [
+    {
+      "id": "P01",
+      "start": 0,
+      "hero": 32,
+      "end": 60,
+      "title": "Fırın Başında",
+      "intent": "Sıcak mekânı, ocağı, nineyi ve çocuğu tek bakışta kur.",
+      "camera": {
+        "lensMm": 28,
+        "scale": "genel",
+        "angle": "Göz hizası, hafif sola kaydırılmış geniş mutfak",
+        "move": "Yavaş yaklaşma",
+        "focus": "Fırın, Ali ve Nene aynı netlikte"
+      },
+      "lighting": {
+        "key": "Amber wood-oven fire screen left low (2200K)",
+        "fill": "Warm plaster wall bounce",
+        "rim": "Soft golden edge on hair & apron",
+        "shadowDir": "Long soft shadows toward screen right",
+        "colorTemp": "2400K warm fire vs 4800K door shadow"
+      },
+      "light": "Fırın ateşi sol altta; sıcak ışık tezgâh üzerinden Nene ve Ali’ye yayılıyor.",
+      "image": "Wide establishing shot of rustic stone bakery kitchen. Blazing brick wood-fired oven on left, wooden counter with loaf, basket and flour jar centered, boy in flat cap facing right toward kind grandmother in terracotta apron, heavy oak door at far right.",
+      "motion": "Slow gentle push-in toward Nene and Ali as oven flames dance and flour motes drift through the warm light. Nene looks warmly at Ali.",
+      "continuity": "Fırın sol, Ali sol-orta, Nene sağ-orta, kapı en sağ.",
+      "refs": [
+        "bakery",
+        "nene-side",
+        "ali-side",
+        "key"
+      ],
+      "duration": 2.5,
+      "files": {
+        "first": "P01/in.png",
+        "hero": "P01/hero.png",
+        "last": "P01/out.png",
+        "image": "P01/image.txt",
+        "motion": "P01/motion.txt",
+        "contact": "P01/contact.png",
+        "clip": "P01/guide.mp4"
+      },
+      "dialogue": [
+        {
+          "speaker": "Nene",
+          "text": "Bu anahtarı iyi sakla, Ali. Deden onu en karanlık gecelerde kullanırdı.",
+          "start": 48,
+          "end": 220
+        }
+      ]
+    },
+    {
+      "id": "P02",
+      "start": 60,
+      "hero": 112,
+      "end": 168,
+      "title": "Nene Konuşur",
+      "intent": "Sözün ağırlığını ve Nene’nin şefkatini yüzünden oku.",
+      "camera": {
+        "lensMm": 50,
+        "scale": "orta yakın",
+        "angle": "Ali’nin omuz çizgisi hizasından Nene’ye",
+        "move": "Çok hafif yaklaşma",
+        "focus": "Nene’nin gözleri ve ağzı net, raf yumuşak"
+      },
+      "lighting": {
+        "key": "Warm firelight from screen left (2200K)",
+        "fill": "Soft neutral plaster bounce",
+        "rim": "Amber rim on silver bun & cheek",
+        "shadowDir": "Right side of face falls gently into warm umber shadow",
+        "colorTemp": "2400K warm intimate"
+      },
+      "light": "Sol taraftan gelen sıcak ocak ışığı Nene’nin yanaklarını ve gümüş topuzunu aydınlatıyor.",
+      "image": "Medium close-up of elderly grandmother in terracotta apron speaking gently toward screen left, soft out-of-focus bakery shelves and warm amber fire glow behind.",
+      "motion": "Nene speaks warmly with natural lip movement, gentle blinking, soft eyebrow lift and subtle head nod toward Ali.",
+      "continuity": "Nene sağda sola bakıyor, anahtar el hizasında.",
+      "refs": [
+        "nene-front",
+        "nene-side",
+        "bakery"
+      ],
+      "duration": 4.5,
+      "files": {
+        "first": "P02/in.png",
+        "hero": "P02/hero.png",
+        "last": "P02/out.png",
+        "image": "P02/image.txt",
+        "motion": "P02/motion.txt",
+        "contact": "P02/contact.png",
+        "clip": "P02/guide.mp4"
+      },
+      "dialogue": [
+        {
+          "speaker": "Nene",
+          "text": "Bu anahtarı iyi sakla, Ali. Deden onu en karanlık gecelerde kullanırdı.",
+          "start": 48,
+          "end": 220
+        }
+      ]
+    },
+    {
+      "id": "P03",
+      "start": 168,
+      "hero": 198,
+      "end": 228,
+      "title": "Anahtarın Devri",
+      "intent": "Eşyanın tarihini ve iki el arasındaki sessiz bağı vurgula.",
+      "camera": {
+        "lensMm": 85,
+        "scale": "çok yakın (makro)",
+        "angle": "El hizası, yan açı",
+        "move": "Sabit, hafif nefes kayması",
+        "focus": "Anahtar ve parmaklar keskin, ocak tamamen bokeh"
+      },
+      "lighting": {
+        "key": "Warm backlight from wood-fired oven",
+        "fill": "Soft warm palm bounce",
+        "rim": "Crisp gold highlight on forged iron teeth",
+        "shadowDir": "Soft contact shadow between fingers and iron ring",
+        "colorTemp": "2300K golden macro"
+      },
+      "light": "Ateşin ters ışığı demir anahtarın kenarlarında ince altın bir parıltı bırakıyor.",
+      "image": "Macro close-up of an antique forged iron key held between an elderly weathered hand on the right and a child's small hand reaching from the left, glowing amber oven fire bokeh behind.",
+      "motion": "The key gently swings slightly and passes into the boy's palm as a subtle golden glint travels along the iron bow; dust motes drift slowly.",
+      "continuity": "Nene’nin eli sağdan, Ali’nin eli soldan geliyor.",
+      "refs": [
+        "key",
+        "nene-side",
+        "ali-side"
+      ],
+      "duration": 2.5,
+      "files": {
+        "first": "P03/in.png",
+        "hero": "P03/hero.png",
+        "last": "P03/out.png",
+        "image": "P03/image.txt",
+        "motion": "P03/motion.txt",
+        "contact": "P03/contact.png",
+        "clip": "P03/guide.mp4"
+      },
+      "dialogue": [
+        {
+          "speaker": "Nene",
+          "text": "Bu anahtarı iyi sakla, Ali. Deden onu en karanlık gecelerde kullanırdı.",
+          "start": 48,
+          "end": 220
+        }
+      ]
+    },
+    {
+      "id": "P04",
+      "start": 228,
+      "hero": 274,
+      "end": 330,
+      "title": "Ali’nin Sorusu",
+      "intent": "Çocuğun merakını ve ateş ışığındaki saf bakışını göster.",
+      "camera": {
+        "lensMm": 65,
+        "scale": "yakın",
+        "angle": "Nene’nin bakış hizasından aşağı doğru hafif açı",
+        "move": "Hafif yaklaşma",
+        "focus": "Ali’nin gözleri keskin, fırın yumuşak"
+      },
+      "lighting": {
+        "key": "Oven fire warm glow from left-rear",
+        "fill": "Soft warm bounce off counter",
+        "rim": "Golden rim along wool cap edge",
+        "shadowDir": "Soft shadow across right jaw",
+        "colorTemp": "2400K glowing amber"
+      },
+      "light": "Fırının sıcak turuncu yansıması Ali’nin iri gözlerinde küçük kıvılcımlar oluşturuyor.",
+      "image": "Close-up of young boy in tilted brown flat cap and navy vest looking up right with wide curious eyes, speaking softly, glowing brick oven blurred in background.",
+      "motion": "Ali tilts his chin slightly upward and asks his question with clear lip-sync, natural blinking and subtle brow curiosity.",
+      "continuity": "Ali solda sağa-yukarı bakıyor; aynı kasket ve mavi gömlek.",
+      "refs": [
+        "ali-side",
+        "bakery"
+      ],
+      "duration": 4.25,
+      "files": {
+        "first": "P04/in.png",
+        "hero": "P04/hero.png",
+        "last": "P04/out.png",
+        "image": "P04/image.txt",
+        "motion": "P04/motion.txt",
+        "contact": "P04/contact.png",
+        "clip": "P04/guide.mp4"
+      },
+      "dialogue": [
+        {
+          "speaker": "Ali",
+          "text": "Peki kapının ardında ne var, nene?",
+          "start": 238,
+          "end": 319
+        }
+      ]
+    },
+    {
+      "id": "P05",
+      "start": 330,
+      "hero": 378,
+      "end": 432,
+      "title": "Sır",
+      "intent": "Cevabın sıcaklığını sessiz bir gülümsemeyle taşı.",
+      "camera": {
+        "lensMm": 75,
+        "scale": "yakın",
+        "angle": "Göz hizası, hafif üç çeyrek",
+        "move": "Çok yavaş nefes yaklaşması",
+        "focus": "Nene’nin gözleri net, kavanozlar yumuşak"
+      },
+      "lighting": {
+        "key": "Warm flickering firelight (2200K)",
+        "fill": "Gentle cream plaster wrap",
+        "rim": "Bright silver highlight on bun",
+        "shadowDir": "Soft wrap shadow on far cheek",
+        "colorTemp": "2500K serene warm"
+      },
+      "light": "Ateş titredikçe Nene’nin yüzündeki sıcak ışık usulca nefes alıyor.",
+      "image": "Intimate close-up of elderly grandmother smiling warmly while speaking, soft out-of-focus flour jars and glowing bakery wall behind her.",
+      "motion": "Nene delivers the final line slowly with heartfelt lip-sync, softens into a serene smile, gentle nod at the end.",
+      "continuity": "P02 ile aynı taraf ve ışık yönü.",
+      "refs": [
+        "nene-front",
+        "bakery"
+      ],
+      "duration": 4.25,
+      "files": {
+        "first": "P05/in.png",
+        "hero": "P05/hero.png",
+        "last": "P05/out.png",
+        "image": "P05/image.txt",
+        "motion": "P05/motion.txt",
+        "contact": "P05/contact.png",
+        "clip": "P05/guide.mp4"
+      },
+      "dialogue": [
+        {
+          "speaker": "Nene",
+          "text": "Büyüyünce kendi ışığını orada bulacaksın.",
+          "start": 338,
+          "end": 431
+        }
+      ]
+    },
+    {
+      "id": "P06",
+      "start": 432,
+      "hero": 472,
+      "end": 492,
+      "title": "Işığın Eşiği",
+      "intent": "Kapının ardındaki sırrı sözsüz bir ışık vaadiyle kapat.",
+      "camera": {
+        "lensMm": 32,
+        "scale": "genel",
+        "angle": "Göz hizası, kapıya doğru hafif sağ kayma",
+        "move": "Yavaş geri açılma ve duruş",
+        "focus": "Mutfak ve kapı deliği net"
+      },
+      "lighting": {
+        "key": "Dual warm sources: oven left + blooming golden light from door keyhole right",
+        "fill": "Warm timber bounce",
+        "rim": "Soft gold edge on door panel",
+        "shadowDir": "Gentle opposing rim around Ali",
+        "colorTemp": "2200K golden promise"
+      },
+      "light": "Soldaki ocak ışığına, sağdaki kapının anahtar deliğinden sızan ince altın bir ışık eşlik eder.",
+      "image": "Wide view of the cozy bakery kitchen; boy holding the iron key and grandmother look quietly toward the heavy wooden door at screen right as golden light blooms through the brass keyhole and door seam.",
+      "motion": "Both hold still in quiet wonder as the golden glow from the keyhole gently brightens; soft dust floats across the room. Hold final frame.",
+      "continuity": "P01 ile birebir aynı mekân geometrisi, finalde yeni ışık yalnızca kapıdan doğar.",
+      "refs": [
+        "bakery",
+        "nene-side",
+        "ali-side",
+        "key"
+      ],
+      "duration": 2.5,
+      "files": {
+        "first": "P06/in.png",
+        "hero": "P06/hero.png",
+        "last": "P06/out.png",
+        "image": "P06/image.txt",
+        "motion": "P06/motion.txt",
+        "contact": "P06/contact.png",
+        "clip": "P06/guide.mp4"
+      }
+    }
+  ],
+  "subtitles": "subtitles.srt",
+  "hasAudio": true
+}
