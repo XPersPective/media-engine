@@ -29,6 +29,17 @@ const layer = z
     fill: color.optional(),
     stroke: color.optional(),
     width,
+    opacity: z.number().min(0).max(1).optional(),
+  })
+  .strict()
+const camera = z
+  .object({
+    startZoom: z.number().min(0.5).max(4).default(1),
+    endZoom: z.number().min(0.5).max(4).default(1),
+    startX: z.number().min(-2048).max(2048).default(0),
+    endX: z.number().min(-2048).max(2048).default(0),
+    startY: z.number().min(-2048).max(2048).default(0),
+    endY: z.number().min(-2048).max(2048).default(0),
   })
   .strict()
 const drawing = z
@@ -37,6 +48,7 @@ const drawing = z
     paths: z.array(layer).max(256).default([]),
     strokes: z.array(stroke).max(100).default([]),
     frames: z.number().int().positive().max(3600).default(1),
+    camera: camera.optional(),
   })
   .strict()
 const side = z.number().int().min(16).max(4096).multipleOf(2).default(768)
@@ -82,25 +94,45 @@ export async function execute(op, p, c) {
         canvas.width = width
         canvas.height = height
         const ctx = canvas.getContext('2d')
-        window.paint = (d) => {
+        window.paint = (d, progress = 0) => {
           ctx.clearRect(0, 0, width, height)
           if (background) {
             ctx.fillStyle = background
             ctx.fillRect(0, 0, width, height)
           }
+          ctx.save()
+          if (d.camera) {
+            const cam = d.camera
+            const u =
+              progress < 0.5
+                ? 4 * progress * progress * progress
+                : 1 - Math.pow(-2 * progress + 2, 3) / 2
+            const zoom = cam.startZoom + (cam.endZoom - cam.startZoom) * u
+            const tx = cam.startX + (cam.endX - cam.startX) * u
+            const ty = cam.startY + (cam.endY - cam.startY) * u
+            ctx.translate(width / 2 + tx, height / 2 + ty)
+            ctx.scale(zoom, zoom)
+            ctx.translate(-width / 2, -height / 2)
+          }
           for (const layer of d.paths) {
+            ctx.save()
+            if (layer.opacity !== undefined) ctx.globalAlpha = layer.opacity
             const shape = new Path2D(layer.d)
             if (layer.fill) {
               ctx.fillStyle = layer.fill
               ctx.fill(shape)
             }
             if (layer.stroke) {
+              ctx.lineCap = 'round'
+              ctx.lineJoin = 'round'
               ctx.lineWidth = layer.width
               ctx.strokeStyle = layer.stroke
               ctx.stroke(shape)
             }
+            ctx.restore()
           }
           if (d.strokes.length) drawCel(ctx, compileCel(d), { material })
+          ctx.restore()
           return canvas.toDataURL().split(',')[1]
         }
       },
@@ -114,10 +146,6 @@ export async function execute(op, p, c) {
     let frame = 0
     for (const [index, d] of p.drawings.entries()) {
       c.signal.throwIfAborted()
-      const data = Buffer.from(
-        await page.evaluate((d) => window.paint(d), d),
-        'base64',
-      )
       const name =
         String(index + 1).padStart(4, '0') +
         '-' +
@@ -125,9 +153,30 @@ export async function execute(op, p, c) {
         '.' +
         (p.format || 'png')
       if (!video) {
+        const data = Buffer.from(
+          await page.evaluate((d) => window.paint(d, 0), d),
+          'base64',
+        )
         await sharp(data).toFormat(p.format).toFile(c.file(name))
         await c.save(name, { view: d.view, origin: 'generated' })
+      } else if (d.camera && d.frames > 1) {
+        for (let i = 0; i < d.frames; i++) {
+          c.signal.throwIfAborted()
+          const progress = i / (d.frames - 1)
+          const data = Buffer.from(
+            await page.evaluate(([d, progress]) => window.paint(d, progress), [
+              d,
+              progress,
+            ]),
+            'base64',
+          )
+          fs.writeFileSync(c.file('f' + frame++ + '.png'), data)
+        }
       } else {
+        const data = Buffer.from(
+          await page.evaluate((d) => window.paint(d, 0), d),
+          'base64',
+        )
         const first = 'f' + frame + '.png'
         fs.writeFileSync(c.file(first), data)
         frame++
