@@ -59,6 +59,28 @@ Protokol dizinine `SKILL.md` ve gerekirse Markdown veya JSON referansları koy. 
 
 Kimliği, hareket eksenini, ışık yönünü ve temas gölgesini planlar boyunca koru. Giriş, vurgu ve çıkış karelerini karşılaştır. Çizgi topolojisi değişen pozları yeniden çiz. Konuşma süresi ile görüntüyü karşılaştır. Gerekirse ses, altyazı, RMS, referans kareleri ve kamera notlarını kullanıcıya ayrı teslim et.
 
+### Otomatik kalite kapısı (ölçüm, göz yorumu değil)
+
+`node scripts/quality-gate.mjs <çıktıKlasörü> [--json] [--frames N]` bir filmi yedi ölçümle denetler ve `VERDICT: PASS|FAIL` ile `SCORE: n/10` verir:
+
+| Ölçüm | Ne ölçer | Eşik |
+|---|---|---|
+| `ground_contact` | yürüyen aktörün zemini dünya x'inin **fonksiyonu** mu (`groundY: (wx) => ...`), yoksa sabit çizgide mi kayıyor | tüm yürüyüş çağrısı kilitli |
+| `rig_usage` | `Cinema.drawHuman/drawWolf/paint.*` kullanıldı mı (elle geometri değil) | ≥ 1 rig çağrısı |
+| `brush_texture` | kenar enerjisi + mürekkep yoğunluğu + renk kırılımı (düz klipartı eler) | ≥ 20 |
+| `camera_motion` | her plan gerçekten hareket ediyor mu (plan `camera.move` "sabit" değil) | plan başına > 0.35 |
+| `subject_presence` | özne okunuyor mu, kare boş mu | ≥ %50 karede ≥ %8 yükseklikte bölge |
+| `light_continuity` | ardışık planlar arası sert ışık/palet sıçraması | ≤ 60 RGB mesafe |
+| `lip_sync` | replik varsa `Cinema.visemeAt` bağlı mı | ≥ 1 vizem çağrısı |
+
+`adapters/visual-canvas2d/export.cjs` bu kapıyı her `--video` çıktısında çalıştırır ve FAIL ederse **reddeder** (`QUALITY_GATE=off` ile atlanabilir). Aynı export ayrıca:
+- film sayfasında determinizm denetimi yapar (`Math.random` / `Date.now` yasak — `core.js` içindeki tohumlu `rng(seed)` kullanılır),
+- teslim edilen `film.html` içine motor betiklerini gömer (çıktı klasörüne kopyalanınca da çalışır),
+- her plan için `in/hero/out/contact.png` + `guide.mp4` + `plan.json` üretir.
+
+Kör ve acımasız insan/ajan eleştirisi için ölçülebilir kural seti: `protocols/story-animatic/references/critic-rules.md` (G1..G10 kapıları; tek bir G-BAŞARISIZLIĞI puanı 3'e düşürür).
+
+
 
 ## Ek A — Mevcut cels.js
 

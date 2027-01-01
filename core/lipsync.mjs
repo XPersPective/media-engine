@@ -245,6 +245,8 @@ export async function buildDialogueAudio({
     // Compute maximum safe budget before next line or end of film
     const nextPlanned = sorted[i + 1]?._start
     const explicitMaxEnd = ln.maxEnd !== undefined ? Number(ln.maxEnd) : null
+    // Hard end: the line must never run past its own deadline (shot cut).
+    const hardEnd = explicitMaxEnd !== null ? explicitMaxEnd : duration - 0.05
     const maxBudget = Math.min(
       duration - 0.20 - start,
       nextPlanned !== undefined ? Math.max(1.2, nextPlanned - start - 0.24) : 99,
@@ -278,10 +280,12 @@ export async function buildDialogueAudio({
       ], { cwd, signal })
       samples = readMonoPcm16(normWav)
 
-      // Auto-fit if TTS clip exceeds safe budget before next line/cut (gentle atempo up to 1.28x)
+      // Auto-fit if TTS clip exceeds safe budget before next line/cut.
+      // The old 1.28x cap let long lines spill past maxEnd and desync the
+      // mouth from the voice, so allow a stronger fit and hard-truncate.
       const rawDur = samples.length / SR
       if (maxBudget > 0.8 && rawDur > maxBudget) {
-        const factor = Math.min(1.28, Math.max(1.02, rawDur / maxBudget))
+        const factor = Math.min(2.0, Math.max(1.02, rawDur / maxBudget))
         const fitWav = path.join(cwd, `${id}_fit.wav`)
         await ff([
           '-i', normWav,
@@ -293,6 +297,12 @@ export async function buildDialogueAudio({
     } else {
       const estDur = Math.min(Math.max(0.8, ln.text.length * 0.06), Math.max(0.8, maxBudget))
       samples = new Float32Array(Math.round(estDur * SR))
+    }
+
+    // Guarantee the clip fits its budget (covers pre-recorded wavs too):
+    // audio must never outlive its line, or the mouth desyncs from the voice.
+    if (maxBudget > 0 && samples.length > maxBudget * SR) {
+      samples = samples.slice(0, Math.max(1, Math.floor(maxBudget * SR)))
     }
 
     const analysis = analyzeSpeechSignal(samples, ln.text, fps)
@@ -322,8 +332,8 @@ export async function buildDialogueAudio({
       speaker: ln.speaker || ln.actor || '',
       text: ln.text,
       start: Number(start.toFixed(3)),
-      end: Number(Math.min(duration - 0.05, start + analysis.duration).toFixed(3)),
-      duration: Number(analysis.duration.toFixed(3)),
+      end: Number(Math.min(hardEnd, start + analysis.duration).toFixed(3)),
+      duration: Number(Math.min(hardEnd - start, analysis.duration).toFixed(3)),
       trackKey,
       cues: analysis.cues,
       style: ln.style || 'calm',

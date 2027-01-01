@@ -8,8 +8,8 @@
   },
   "scheduling": {
     "mode": "parallel",
-    "max_parallel": 3,
-    "auto": false
+    "max_parallel": 32,
+    "auto": true
   },
   "origin": "user",
   "quota_recovery": {
@@ -22,5 +22,5 @@
     "candidates": [],
     "max_handoffs": 50
   },
-  "note": "User confirmed session policy"
+  "note": "Updated session policy via CLI flags"
 }

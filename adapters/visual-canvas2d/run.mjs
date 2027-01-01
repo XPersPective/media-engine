@@ -4,6 +4,7 @@ import { bins, root, ff } from '../../core/system.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
+import { spawnSync } from 'node:child_process'
 const color = z.string().regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/)
 const width = z.number().positive().max(200).default(2)
 const stroke = z
@@ -59,12 +60,64 @@ const scene = z.object({
   material: z.enum(['ink', 'pencil']).default('ink'),
   drawings: z.array(drawing).min(1).max(1000),
 })
+// The story-animatic path: author a self-contained film.html that embeds the
+// engine stack, then render it with export.cjs (which runs the quality gate).
+const film = z.object({
+  html: z.string().min(500).describe('Self-contained film.html source (embeds engines/canvas2d/core.js, studio.js, cels.js, cinema.js)'),
+  audio: z.string().optional().describe('Audio mix file path for --audio='),
+  video: z.boolean().default(true),
+})
 export const needs = ['chrome', 'ffmpeg', 'ffprobe']
 export const operations = {
   draw: scene.extend({ format: z.enum(['jpg', 'png', 'webp']).default('png') }),
   animate: scene.extend({ fps: z.number().int().min(1).max(60).default(24) }),
+  film,
 }
+async function renderFilm(p, c) {
+  c.signal.throwIfAborted()
+  const dir = path.join(c.cwd, 'film-out')
+  const filmPath = path.join(c.cwd, 'film.html')
+  // Point engine script srcs at the real engine files: export.cjs inlines
+  // them into the delivered film, so the artifact survives being copied.
+  const html = p.html.replace(
+    /src=["']([^"']*?engines[\\/]canvas2d[\\/]([\w.-]+\.js))["']/g,
+    (_m, _src, file) =>
+      'src="' + path.join(root, 'engines', 'canvas2d', file).split(path.sep).join('/') + '"',
+  )
+  fs.writeFileSync(filmPath, html, 'utf8')
+  const args = [
+    path.join(root, 'adapters', 'visual-canvas2d', 'export.cjs'),
+    filmPath,
+    dir,
+  ]
+  if (p.video !== false) args.push('--video')
+  if (p.audio) args.push('--audio=' + c.resolve(p.audio))
+  const r = spawnSync(process.execPath, args, {
+    cwd: c.cwd,
+    encoding: 'utf8',
+    windowsHide: true,
+  })
+  if (r.status !== 0)
+    throw new Error(
+      'Film render başarısız: ' +
+        String((r.stdout || '') + (r.stderr || '')).slice(0, 900),
+    )
+  const produced = path.join(dir, 'film.mp4')
+  if (!fs.existsSync(produced)) throw new Error('Film üretilmedi')
+  fs.copyFileSync(produced, c.file('film.mp4'))
+  await c.save('film.mp4', { origin: 'generated' })
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue
+    const poster = path.join(dir, e.name, 'hero.png')
+    if (!fs.existsSync(poster)) continue
+    fs.copyFileSync(poster, c.file('poster.png'))
+    await c.save('poster.png', { origin: 'generated' })
+    break
+  }
+}
+
 export async function execute(op, p, c) {
+  if (op === 'film') return renderFilm(p, c)
   const video = op === 'animate',
     frames = p.drawings.reduce((n, d) => n + d.frames, 0)
   if (
@@ -84,7 +137,7 @@ export async function execute(op, p, c) {
   })
   try {
     const page = await browser.newPage()
-    for (const name of ['core', 'studio', 'cels'])
+    for (const name of ['core', 'studio', 'cels', 'cinema'])
       await page.addScriptTag({
         path: path.join(root, 'engines/canvas2d', name + '.js'),
       })

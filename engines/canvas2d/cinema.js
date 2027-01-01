@@ -358,6 +358,9 @@
 
     const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5;
     const rw = Math.max(4, maxX - minX), rh = Math.max(4, maxY - minY);
+    // Brush marks must scale with the shape they describe: a fixed pixel wobble
+    // makes a big close-up wolf read as flat low-poly clipart.
+    const sizeScale = clampN(Math.max(rw, rh) / 70, 0.55, 3.2);
 
     ctx.save();
     if (typeof fillColor === 'string' && fillColor[0] === '#') {
@@ -379,7 +382,7 @@
     if (hatchAlpha > 0 && typeof root.hatch === 'function') {
       const hc = shadeColor || (typeof fillColor === 'string' && fillColor[0] === '#' ? colorMix(fillColor, '#1a1520', 0.58) : '#2a201c');
       root.hatch(ctx, p2d, [minX, minY, rw, rh], {
-        angle: hatchAngle, gap: hatchGap, len: Math.min(18, Math.max(7, rw * 0.18)),
+        angle: hatchAngle, gap: hatchGap * sizeScale, len: Math.min(18, Math.max(7, rw * 0.18)),
         color: hc, alpha: hatchAlpha, width: 1.0, seed: seed + 17,
       });
     }
@@ -389,7 +392,9 @@
       ctx.clip(p2d);
       ctx.strokeStyle = rimColor;
       ctx.lineWidth = Math.max(1.8, inkWidth * 1.9);
-      ctx.globalAlpha = 0.44;
+      // MULTIPLY, never assign: an absolute alpha here erased the caller's
+      // fade (a creature fading out became an unfilled wireframe).
+      ctx.globalAlpha *= 0.44;
       ctx.translate(lightDir[0] * 1.6, lightDir[1] * 1.6);
       ctx.stroke(p2d);
       ctx.restore();
@@ -398,13 +403,13 @@
     if (inkWidth > 0) {
       const ic = inkColor || (typeof fillColor === 'string' && fillColor[0] === '#' ? colorMix(fillColor, '#1c1518', 0.62) : '#2b201b');
       ctx.strokeStyle = ic;
-      ctx.globalAlpha = inkAlpha;
-      ctx.lineWidth = inkWidth;
+      ctx.globalAlpha *= inkAlpha;
+      ctx.lineWidth = inkWidth * sizeScale;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       if (typeof root.wob === 'function' && wobAmp > 0) {
         // smooth: false guarantees wob traces the EXACT same curve as p2d!
-        root.wob(ctx, smooth, wobAmp, seed, true, { smooth: false, pressure: 0.42 });
+        root.wob(ctx, smooth, wobAmp * sizeScale, seed, true, { smooth: false, pressure: 0.42 });
       } else {
         ctx.stroke(p2d);
       }
@@ -427,7 +432,7 @@
         const dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1;
         return [p[0] - (dy / l) * off, p[1] + (dx / l) * off];
       });
-      ctx.globalAlpha = alpha * (1 - Math.abs(frac) * 0.48);
+      ctx.globalAlpha *= alpha * (1 - Math.abs(frac) * 0.48);
       ctx.lineWidth = Math.max(0.8, (width / bristles) * (1.35 - Math.abs(frac) * 0.4));
       if (typeof root.wob === 'function') {
         root.wob(ctx, shifted, 0.7 + Math.abs(frac) * 0.6, seed + b * 13, close, { pressure: 0.35 });
@@ -458,6 +463,38 @@
       [a[0] - (dx / len) * r0 * 0.55, a[1] - (dy / len) * r0 * 0.55],
     ];
     paintMass(ctx, pts, fillColor, { inkWidth: 1.25, hatchAlpha: 0.14, wobAmp: 0.35, ...opts });
+  }
+
+  /**
+   * Contact shadow under a planted foot (or prop): a squashed radial gradient
+   * whose alpha and size shrink as the foot lifts. A foot that does not touch
+   * the ground therefore loses its shadow — that is what stops actors from
+   * looking like they float above the path.
+   */
+  function paintContact(ctx, x, groundY, opts = {}) {
+    const {
+      lift = 0,
+      scale = 1,
+      alpha = 0.36,
+      color = '12,16,13',
+      spread = 1.0,
+    } = opts;
+    const a = clampN(alpha - lift * 0.022, 0.03, alpha);
+    const rx = (15 + lift * 0.85) * scale * spread;
+    if (rx <= 0.5) return;
+    const ry = Math.max(1.2, rx * 0.3);
+    ctx.save();
+    ctx.translate(x, groundY + 1.5 * scale);
+    ctx.scale(1, ry / rx);
+    const g = ctx.createRadialGradient(0, 0, rx * 0.16, 0, 0, rx);
+    g.addColorStop(0, `rgba(${color},${a.toFixed(3)})`);
+    g.addColorStop(0.52, `rgba(${color},${(a * 0.52).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${color},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, TAU);
+    ctx.fill();
+    ctx.restore();
   }
 
   function paintBoot(ctx, foot, facing = 1, scale = 1, color = '#4c2d1f', opts = {}) {
@@ -506,7 +543,7 @@
       const ox = -rx * 0.18 + (R() - 0.5) * rx * 0.75;
       const oy = -ry * 0.28 + (R() - 0.5) * ry * 0.45;
       const pts = blobFn(cx + ox, cy + oy, rx * (0.22 + R() * 0.16), ry * (0.20 + R() * 0.14), seed + 90 + i * 11, { amp: 0.22, n: 14 });
-      ctx.save(); ctx.globalAlpha = 0.72;
+      ctx.save(); ctx.globalAlpha *= 0.72;
       paintMass(ctx, pts, lit, { seed: seed + 90 + i * 11, inkWidth: 0, hatchAlpha: 0 });
       ctx.restore();
     }
@@ -515,7 +552,7 @@
       for (let i = 0; i < 14; i++) {
         const lx = cx - rx * 0.35 + R() * rx * 0.85;
         const ly = cy - ry * 0.52 + R() * ry * 0.52;
-        ctx.globalAlpha = 0.26 + R() * 0.34;
+        ctx.globalAlpha *= 0.26 + R() * 0.34;
         ctx.beginPath(); ctx.ellipse(lx, ly, 3 + R() * 6, 2 + R() * 3.5, R() * PI, 0, TAU); ctx.fill();
       }
       ctx.restore();
@@ -549,16 +586,17 @@
     });
 
     ctx.save();
-    ctx.fillStyle = blush; ctx.globalAlpha = 0.24;
+    ctx.fillStyle = blush; ctx.globalAlpha *= 0.24;
     ctx.beginPath(); ctx.ellipse(9, 4, 5.5, 3.6, -0.1, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(-5, 4.5, 4.2, 3.0, 0.1, 0, TAU); ctx.fill();
     ctx.restore();
 
     if (lines > 0.2) {
+      ctx.save();
       ctx.strokeStyle = colorMix(skin, '#593629', 0.45);
-      ctx.lineWidth = 1.0; ctx.globalAlpha = lines * 0.55;
+      ctx.lineWidth = 1.0; ctx.globalAlpha *= lines * 0.55;
       ctx.beginPath(); ctx.moveTo(-9, 1); ctx.quadraticCurveTo(-5, 7, -2, 11); ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.restore();
     }
 
     ctx.strokeStyle = colorMix(skin, '#4a281d', 0.55);
@@ -713,6 +751,10 @@
       const ik = solve(rootPt, ankle, thigh, shin, -f);
       paintLimb(ctx, ik.root, ik.joint, 7.6 * sc, 5.6 * sc, sockCol, { seed: sd, lightDir });
       paintLimb(ctx, ik.joint, ik.end, 5.4 * sc, 4.0 * sc, sockCol, { seed: sd + 1, lightDir });
+      paintContact(ctx, foot.x, foot.groundY, {
+        lift: Math.max(0, foot.groundY - foot.y),
+        scale: sc,
+      });
       paintBoot(ctx, foot, f, sc, bootCol, { seed: sd + 2 });
     };
 
@@ -935,6 +977,11 @@
       ];
       ctx.fillStyle = `rgba(10,14,12,${(0.36 * pawPt.contact).toFixed(3)})`;
       ctx.beginPath(); ctx.ellipse(pawPt.x, pawPt.groundY + 1, 9 * sc, 3 * sc, 0, 0, TAU); ctx.fill();
+      paintContact(ctx, pawPt.x, pawPt.groundY, {
+        lift: Math.max(0, pawPt.groundY - pawPt.y),
+        scale: sc,
+        alpha: 0.30,
+      });
       paintLimb(ctx, hipPt, mid, 9.5 * sc, 6.0 * sc, col, { seed: sd, lightDir });
       paintLimb(ctx, mid, [pawPt.x, pawPt.y - 3 * sc], 5.6 * sc, 4.0 * sc, col, { seed: sd + 1, lightDir });
       paintMass(ctx, [
@@ -965,14 +1012,35 @@
     const arch = gait.spineArch || 0;
     const torsoPts = [
       [hx - 14 * f * sc, hy - 10 * sc],
-      [(hx + sx) * 0.5, Math.min(hy, sy) - 18 * sc - arch],
-      [sx + 10 * f * sc, sy - 22 * sc],
-      [sx + 20 * f * sc, sy - 4 * sc],
+      [hx + (sx - hx) * 0.30, Math.min(hy, sy) - 15 * sc - arch * 0.65],
+      [(hx + sx) * 0.5, Math.min(hy, sy) - 19 * sc - arch],
+      [sx - 6 * f * sc, sy - 25 * sc],
+      [sx + 8 * f * sc, sy - 23 * sc],
+      [sx + 16 * f * sc, sy - 16 * sc],
+      [sx + 20 * f * sc, sy - 6 * sc],
+      [sx + 18 * f * sc, sy + 6 * sc],
       [sx + 14 * f * sc, sy + 16 * sc],
-      [(hx + sx) * 0.5, hy + 6 * sc], // tucked wolf flank
+      [(hx + sx) * 0.5, hy + 7 * sc],
+      [hx - 2 * f * sc, hy + 11 * sc],
       [hx - 10 * f * sc, hy + 14 * sc],
     ];
     paintMass(ctx, torsoPts, color, { seed: seed + 12, lightDir, rimColor, hatchAlpha: 0.24 });
+
+    // Fur: dry-brush streaks along the spine and flank, so the coat is a
+    // painted surface instead of one flat polygon of colour.
+    for (let i = 0; i < 3; i++) {
+      const off = (i - 1) * 8 * sc;
+      const furPts = [
+        [hx + 4 * f * sc, hy - 6 * sc + off],
+        [hx + (sx - hx) * 0.25, (hy + sy) * 0.5 - 14 * sc + off],
+        [(hx + sx) * 0.5, (hy + sy) * 0.5 - 10 * sc + off],
+        [sx - (sx - hx) * 0.25, (hy + sy) * 0.5 - 6 * sc + off],
+        [sx - 6 * f * sc, sy - 4 * sc + off],
+      ];
+      dryBrush(ctx, furPts, colorMix(color, '#e8eef6', 0.26), 6 * sc, {
+        seed: seed + 41 + i * 5, alpha: 0.13, bristles: 4, spread: 0.5,
+      });
+    }
 
     // Soft silver chest ruff
     const ruffPts = [
@@ -1014,7 +1082,8 @@
 
     // Sculpted upper skull & tapered snout
     const skullPts = [
-      [-20, 6], [-19, -15], [2, -23], [20, -13], [44, -4], [42, 4], [14, 5], [-4, 10],
+      [-20, 6], [-21, -6], [-16, -16], [-6, -22], [4, -23], [14, -18], [22, -11],
+      [31, -8], [41, -6], [45, -2], [42, 3], [30, 5], [14, 5], [2, 8], [-8, 9],
     ];
     paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor, hatchAlpha: 0.22 });
     if (jawOpen > 0.10) {
@@ -1053,6 +1122,7 @@
   function gradeFrame(ctx, W, H, opts = {}) {
     const {
       paperAlpha = 0.13,
+      frame = 0,
       vignette = 0.34,
       scopeBar = 28,
       tintColor = null,
@@ -1069,7 +1139,16 @@
       ctx.globalCompositeOperation = 'multiply';
       ctx.globalAlpha = paperAlpha;
       const pat = ctx.createPattern(_cachedPaper, 'repeat');
-      if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); }
+      if (pat) {
+        // Animate the grain so it reads as film grain, not as a printed page.
+        // Deterministic in the frame index, so re-rendering a frame is stable.
+        const f = Math.floor(frame);
+        const ox = (f * 37) % 97, oy = (f * 61) % 89;
+        if ((ox || oy) && typeof pat.setTransform === 'function' && typeof DOMMatrix !== 'undefined')
+          pat.setTransform(new DOMMatrix([1, 0, 0, 1, ox, oy]));
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, W, H);
+      }
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
@@ -1103,6 +1182,7 @@
       dryBrush,
       limb: paintLimb,
       boot: paintBoot,
+      contact: paintContact,
       canopy: paintCanopy,
       face: paintFace,
       grade: gradeFrame,

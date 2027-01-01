@@ -122,6 +122,21 @@ const creatureSpec = z
   })
   .strict()
 
+/**
+ * A stepping stone: a world-space centre the walking actor plants its feet on.
+ * `x`/`z` are world metres on the visible ground plane, `top` is the world
+ * height of the stone surface (the actor stands ON it) and `radius` is the
+ * horizontal footprint the actor's feet may land on.
+ */
+const stoneCentre = z
+  .object({
+    x: coordinate,
+    z: coordinate.optional(),
+    top: coordinate.optional(),
+    radius: positive.optional(),
+  })
+  .strict()
+
 const worldSpec = z
   .object({
     preset: z.enum([
@@ -133,7 +148,7 @@ const worldSpec = z
     ]),
     timeOfDay: z.enum(['dawn', 'morning', 'golden', 'twilight', 'night']).optional(),
     weather: z.enum(['none', 'rain', 'motes', 'fireflies', 'snow']).optional(),
-    steppingStones: z.boolean().optional(),
+    steppingStones: z.union([z.boolean(), z.array(stoneCentre).min(1).max(64)]).optional(),
     skyTop: color.optional(),
     skyHorizon: color.optional(),
     fogColor: color.optional(),
@@ -144,7 +159,89 @@ const worldSpec = z
   })
   .strict()
 
-const scene = z
+/**
+ * Optional explicit overrides for the derived stage ground model.
+ * Everything here is optional: the model is derived from `actors.stage`
+ * (zoom / at / ground) plus `world.steppingStones` when not given.
+ */
+const groundSpec = z
+  .object({
+    y: coordinate.optional(),
+    zoom: positive.optional(),
+    at: coordinate.optional(),
+    groundPx: coordinate.optional(),
+    planeZ: coordinate.optional(),
+    stones: z.array(stoneCentre).min(1).max(64).optional(),
+  })
+  .strict()
+
+/**
+ * The stage ground model.
+ *
+ * Every actor in every stage (2D CharAI and 3D Three.js alike) shares ONE
+ * coordinate contract so feet can be locked to the ground the camera sees:
+ *
+ *   stage pixel column  c  <->  world metre  x = (c - atPx) / zoom
+ *   stage pixel row     r  <->  world metre  y = groundY + (groundPx - r) / zoom
+ *
+ * `atPx` is the stage pixel that sits on the world origin, `groundPx` is the
+ * stage pixel row of the ground line and `zoom` is pixels per metre. The 3D
+ * adapters project the actor onto the visible ground plane with exactly this
+ * mapping, the 2D stage draws its backdrop against exactly this ground line.
+ */
+export function buildGroundModel(cfg) {
+  const stage = cfg.actors?.stage || {}
+  const explicit = cfg.ground || {}
+  const zoom = explicit.zoom || stage.zoom || 195
+  const atPx = explicit.at ?? stage.at ?? 700
+  const groundPx = explicit.groundPx ?? stage.ground ?? 610
+  const planeZ = explicit.planeZ ?? cfg.actors?.planeZ ?? 0.15
+  const groundY = explicit.y ?? 0
+  const raw = explicit.stones ?? cfg.world?.steppingStones
+  const preset = cfg.world?.preset || cfg.backdrop || 'forest_path'
+  const defaultStones = () =>
+    preset === 'twilight_cottage'
+      ? [-2.0, -1.3, -0.6, 0.1, 0.8].map((x) => ({
+          x, z: planeZ, top: 0.07, radius: 0.42, seed: 900 + Math.round(x * 10),
+        }))
+      : []
+  const stones = Array.isArray(raw)
+    ? raw.map((s, i) => ({
+        x: s.x,
+        z: s.z ?? planeZ,
+        top: s.top ?? 0.07,
+        radius: s.radius ?? 0.42,
+        seed: 900 + i * 7,
+      }))
+    : raw === true
+      ? defaultStones()
+      : []
+  return {
+    zoom,
+    atPx,
+    groundPx,
+    planeZ,
+    groundY,
+    pxPerMetre: zoom,
+    stageWidthM: cfg.width / zoom,
+    stageHeightM: cfg.height / zoom,
+    stones,
+  }
+}
+
+/**
+ * World height of the ground under a world x — stepping stones raise the
+ * walkable surface so an actor plants its feet ON the stone, not beside it.
+ */
+export function groundHeightAt(ground, x) {
+  let h = ground.groundY
+  for (const s of ground.stones || []) {
+    if (Math.abs(x - s.x) <= s.radius) h = Math.max(h, s.top)
+  }
+  return h
+}
+
+export const scene = z
   .object({
     title: label,
     credit: label,
@@ -165,6 +262,7 @@ const scene = z
       ])
       .optional(),
     world: worldSpec.optional(),
+    ground: groundSpec.optional(),
     people: z.record(z.record(z.unknown())).optional(),
     actorProps: z
       .record(
@@ -347,6 +445,9 @@ export async function renderSettings(params) {
     },
     captions: custom.captions ?? (custom.dialogue ? [] : base.captions),
   }
+  // One shared ground model for every stage: the 2D CharAI stage and the 3D
+  // Three.js stage place actors with exactly the same pixel<->metre contract.
+  cfg.ground = buildGroundModel(cfg)
   const width = params.width ?? cfg.width
   const height = params.height ?? cfg.height
   const format = params.format ?? 'png'
@@ -630,7 +731,8 @@ export async function saveRender(settings, source, ctx, start = 0, audioInfo = n
     width,
     height,
     frames,
-    ...(audioInfo?.audioPath ? { audio: true } : {}),
+    // Only an MP4 can carry the mixed voice track; a PNG never has audio.
+    ...(audioInfo?.audioPath && format === 'mp4' ? { audio: true } : {}),
     ...(format === 'png'
       ? { time: at }
       : { fps: cfg.fps, duration: frames / cfg.fps }),

@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Media Engine · Painterly CharAI 2D Cinema Stage v2</title>
+<title>Media Engine · Painterly CharAI 2D Cinema Stage v3</title>
 <style>
   html, body { margin: 0; background: #000; overflow: hidden; }
   #stage { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
@@ -42,32 +42,35 @@
   const actorVisible = sceneCfg.actors.visible || {};
   const actorProps = sceneCfg.actorProps || {};
 
-  // Compile per-actor CharPainted films so each actor has independent visibility, fairytale props & lighting!
-  function splitActorScripts(lines) {
-    const filmLine = lines.find(l => /^\s*film\b/.test(l)) || `film "Scene" ${DUR}s`;
-    const actors = [];
-    for (const l of lines) {
-      const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(l);
-      if (m) actors.push({ name: m[1], decl: l, cmds: [] });
-    }
-    const byName = new Map(actors.map(a => [a.name, a]));
-    for (const l of lines) {
-      const m = /^\s*\d+(?:\.\d+)?\s+([A-Za-z][\w-]*)\s*:/.exec(l);
-      if (m && byName.has(m[1])) byName.get(m[1]).cmds.push(l);
-    }
-    return actors.map(a => ({ name: a.name, script: [filmLine, a.decl, ...a.cmds].join('\n') }));
-  }
+  // ==========================================================================
+  // SHARED GROUND MODEL (built in core/stage.mjs, identical for 2D and 3D)
+  //   stage column c  <->  world metre  x = (c - atPx) / zoom
+  //   stage row    r  <->  world metre  y = groundY + (groundPx - r) / zoom
+  // The actor plane, the backdrop ground line and the stepping stones all use
+  // this ONE contract, so feet can never sink into or float above the ground.
+  // ==========================================================================
+  const G = sceneCfg.ground || {
+    zoom: zoomPx, atPx, groundPx,
+    planeZ: sceneCfg.actors.planeZ ?? 0.15,
+    groundY: 0, pxPerMetre: zoomPx,
+    stageWidthM: W / zoomPx, stageHeightM: H / zoomPx,
+    stones: [],
+  };
+  const STONES = G.stones || [];
+  const pxToWorldX = (px) => (px - G.atPx) / G.zoom;
+  const worldXToPx = (x) => G.atPx + x * G.zoom;
+  const pxToWorldY = (row) => G.groundY + (G.groundPx - row) / G.zoom;
 
-  const actorEntries = splitActorScripts(sceneCfg.actors.script || []).map(entry => {
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    const film = CharPainted.film(entry.script, {
-      width: W, height: H, background: 'none',
-      people: sceneCfg.people || {},
-      view: { zoom: zoomPx, at: atPx, ground: groundPx },
-    });
-    return { name: entry.name, canvas: c, film };
-  });
-  window.CHAR_PROBLEMS = actorEntries.flatMap(e => e.film.problems || []);
+  /** World height of the walkable ground under a world x (stones raise it). */
+  function groundHeightAt(x) {
+    let h = G.groundY;
+    for (const s of STONES) if (Math.abs(x - s.x) <= s.radius) h = Math.max(h, s.top);
+    return h;
+  }
+  /** Stage row of the walkable ground under a stage column. */
+  function groundRowAt(px) {
+    return G.groundPx - (groundHeightAt(pxToWorldX(px)) - G.groundY) * G.zoom;
+  }
 
   const clamp01 = x => Math.max(0, Math.min(1, x));
   const lerpN = (a, b, k) => a + (b - a) * k;
@@ -88,158 +91,567 @@
     return [cx + pt[0] * zoomPx, groundPx - pt[1] * zoomPx];
   }
 
+  // ==========================================================================
+  // PROP OVERLAYS — one hood rule, correct scale, never detached
+  //   `joints().size.head` is a MULTIPLIER (char-painted draws a head of
+  //   radius 0.14 * hs metres), NOT a size in metres. Reading it as metres
+  //   made every prop ~5x too big. Head width = 0.28 * hs * zoom stage px.
+  // ==========================================================================
+  const PROP_MAX_RATIO = 1.15;   // a prop bbox may never exceed 1.15x head width
+  function headWidthPx(j) {
+    const hs = Math.max(0.2, Math.min(3, j?.size?.head || 1));
+    return 0.28 * hs * G.zoom;
+  }
+  /** One prop art unit is 1/40 of the head width; clamped to PROP_MAX_RATIO. */
+  function propScale(j, unitsWide) {
+    const head = headWidthPx(j);
+    const s = head / 40;
+    return Math.min(s, (PROP_MAX_RATIO * head) / Math.max(1, unitsWide));
+  }
+  function personKeyOf(decl) {
+    const m = /^\s*actor\s+[A-Za-z][\w-]*\s*=\s*painted\s+([A-Za-z][\w-]*)/.exec(decl || '');
+    return m ? m[1] : null;
+  }
+  /** The body already draws a hood/cowl — the stage overlay must then stay off. */
+  function bodyHasHood(person) {
+    const w = person?.wear || {};
+    return Boolean(w.hood || w.cowl);
+  }
+  function bodyHasBasket(person) {
+    const w = person?.wear || {};
+    return Boolean(w.basket || w.bag);
+  }
+
+  // Compile per-actor CharPainted films so each actor has independent visibility,
+  // fairytale props & lighting!
+  function splitActorScripts(lines) {
+    const filmLine = lines.find(l => /^\s*film\b/.test(l)) || `film "Scene" ${DUR}s`;
+    const actors = [];
+    for (const l of lines) {
+      const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(l);
+      if (m) actors.push({ name: m[1], decl: l, cmds: [] });
+    }
+    const byName = new Map(actors.map(a => [a.name, a]));
+    for (const l of lines) {
+      const m = /^\s*\d+(?:\.\d+)?\s+([A-Za-z][\w-]*)\s*:/.exec(l);
+      if (m && byName.has(m[1])) byName.get(m[1]).cmds.push(l);
+    }
+    // `decl` is kept: the stage needs it to find the person spec behind the
+    // actor (so it can tell whether the body already wears a hood).
+    return actors.map(a => ({ name: a.name, decl: a.decl, script: [filmLine, a.decl, ...a.cmds].join('\n') }));
+  }
+
+  const actorEntries = splitActorScripts(sceneCfg.actors.script || []).map(entry => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const film = CharPainted.film(entry.script, {
+      width: W, height: H, background: 'none',
+      people: sceneCfg.people || {},
+      view: { zoom: zoomPx, at: atPx, ground: groundPx },
+    });
+    const personKey = personKeyOf(entry.decl);
+    const person = (sceneCfg.people || {})[personKey] || null;
+    return {
+      name: entry.name, canvas: c, film, person,
+      hasHood: bodyHasHood(person),
+      hasBasket: bodyHasBasket(person),
+    };
+  });
+  window.CHAR_PROBLEMS = actorEntries.flatMap(e => e.film.problems || []);
+
+  /** Draw the actor's fairytale props INTO the actor's own canvas. */
   function drawActorPropsOverlay(c, entry, t) {
     const props = actorProps[entry.name];
     if (!props) return;
     const j = entry.film.joints(entry.name, t);
     if (!j) return;
-    const sc = (j.size?.head || 0.22) * zoomPx / 42;
-    if (props.hoodColor && j.head) {
+    const head = headWidthPx(j);
+    // Fitted fairytale hood — skipped when the body already wears one.
+    if (props.hoodColor && !entry.hasHood && j.head) {
       const [hx, hy] = jointToPx(j, j.head);
-      const s = Math.max(0.65, sc);
-      c.save(); c.translate(hx, hy);
+      const s = propScale(j, 46);
+      c.save(); c.translate(hx, hy + 2 * s);
       Cinema.paint.mass(c, [
         [-22 * s, 14 * s], [-26 * s, -12 * s], [-10 * s, -30 * s],
         [10 * s, -28 * s], [20 * s, -14 * s], [10 * s, -19 * s],
         [-7 * s, -15 * s], [-13 * s, 7 * s], [-2 * s, 18 * s], [-16 * s, 21 * s],
-      ], props.hoodColor, { seed: 801, rimColor: '#ffd9b0', hatchAlpha: 0.22, inkWidth: 1.4 });
+      ], props.hoodColor, { seed: 801, rimColor: '#ffd9b0', hatchAlpha: 0.22, inkWidth: 1.2 });
       c.restore();
     }
-    if (props.basket && j.arms?.[0]?.wrist) {
+    // Swinging wicker basket — skipped when the body already carries one.
+    if (props.basket && !entry.hasBasket && j.arms?.[0]?.wrist) {
       const [wx, wy] = jointToPx(j, j.arms[0].wrist);
-      const s = Math.max(0.65, sc);
+      const s = propScale(j, 34);
       c.save(); c.translate(wx, wy + 2 * s); c.rotate(Math.sin(t * 3.4) * 0.05);
-      c.strokeStyle = '#6e4522'; c.lineWidth = 2.6 * s;
-      c.beginPath(); c.arc(0, 8 * s, 11 * s, Math.PI, Math.PI * 2); c.stroke();
-      Cinema.paint.mass(c, [[-11 * s, 10 * s], [-5 * s, 3 * s], [6 * s, 3 * s], [11 * s, 10 * s]], '#e4aa5c', { seed: 810, inkWidth: 1.0 });
-      Cinema.paint.mass(c, [[-14 * s, 9 * s], [14 * s, 9 * s], [11 * s, 26 * s], [-11 * s, 26 * s]], '#9d6a3b', { seed: 811, hatchAlpha: 0.28, hatchGap: 4.5, inkWidth: 1.2 });
+      c.strokeStyle = '#6e4522'; c.lineWidth = 2.2 * s;
+      c.beginPath(); c.arc(0, 9 * s, 12 * s, Math.PI, Math.PI * 2); c.stroke();
+      Cinema.paint.mass(c, [[-13 * s, 11 * s], [-6 * s, 3 * s], [6 * s, 3 * s], [13 * s, 11 * s]], '#e4aa5c', { seed: 810, inkWidth: 1.0 });
+      Cinema.paint.mass(c, [[-16 * s, 10 * s], [16 * s, 10 * s], [12 * s, 30 * s], [-12 * s, 30 * s]], '#9d6a3b', { seed: 811, hatchAlpha: 0.28, hatchGap: 4.5, inkWidth: 1.2 });
       c.restore();
     }
   }
 
-  // ---------- Rich Multi-Plane Painterly 2D Storybook Worlds ----------
-  const layers = {};
+  // ==========================================================================
+  // PAINTERLY WORLD — layered, textured, time-of-day aware backdrops
+  // ==========================================================================
+  const LOOKS = {
+    dawn: {
+      skyTop: '#22345c', skyMid: '#6f76a2', skyHor: '#f0ae83', sun: '#ffd6a4', sunX: 0.72, sunY: 0.66,
+      key: '#ffd0a2', fill: '#6b7da8', fog: '#a5a4bd', haze: 0.34,
+      far: '#6d7a8c', mid: '#3d5544', near: '#22332a', trunk: '#4a3122',
+      canopy: ['#1b2c24', '#2a4132', '#3f5a40', '#c8c489'],
+      grass: '#3c4b34', grassLit: '#5b6b45', path: '#ab8760', warm: 0.55,
+    },
+    morning: {
+      skyTop: '#3f6f95', skyMid: '#8fb6bd', skyHor: '#efe0b2', sun: '#fff6d8', sunX: 0.68, sunY: 0.52,
+      key: '#fff0c6', fill: '#93b0b8', fog: '#c9d3bd', haze: 0.30,
+      far: '#7d8f92', mid: '#3a5540', near: '#1f3126', trunk: '#54381f',
+      canopy: ['#1d3122', '#2e4830', '#4a6a44', '#d3cd8c'],
+      grass: '#3f5530', grassLit: '#65784a', path: '#b58f61', warm: 0.62,
+    },
+    golden: {
+      skyTop: '#2f5a86', skyMid: '#c98d55', skyHor: '#f4c87c', sun: '#ffe3a4', sunX: 0.24, sunY: 0.60,
+      key: '#ffcf8c', fill: '#8a7f9c', fog: '#dcb489', haze: 0.40,
+      far: '#8b7f7e', mid: '#4a4a34', near: '#2a2c1e', trunk: '#5a3a20',
+      canopy: ['#26301c', '#3a4423', '#5d6132', '#e6cf8c'],
+      grass: '#4f5230', grassLit: '#7d7440', path: '#c09a63', warm: 0.85,
+    },
+    twilight: {
+      skyTop: '#101830', skyMid: '#39425f', skyHor: '#c07a4e', sun: '#ffb069', sunX: 0.80, sunY: 0.74,
+      key: '#ffb069', fill: '#4a5a86', fog: '#33364a', haze: 0.44,
+      far: '#3b4058', mid: '#24303a', near: '#141d22', trunk: '#2f2318',
+      canopy: ['#0e1a18', '#172a22', '#22392b', '#8d8a63'],
+      grass: '#20291f', grassLit: '#33402c', path: '#5c4b39', warm: 0.70,
+    },
+    night: {
+      skyTop: '#060b18', skyMid: '#111a30', skyHor: '#263349', sun: '#b7c8e2', sunX: 0.78, sunY: 0.26,
+      key: '#8ea7cf', fill: '#26364f', fog: '#161e2c', haze: 0.30,
+      far: '#20293c', mid: '#131c26', near: '#0a1016', trunk: '#1a1610',
+      canopy: ['#070d0f', '#0d171a', '#13231f', '#4c5a58'],
+      grass: '#101711', grassLit: '#1c281c', path: '#2c2a26', warm: 0.16,
+    },
+  };
+  const PRESET_TIME = {
+    twilight_cottage: 'twilight',
+    street_rain: 'night',
+    interior_hearth: 'night',
+  };
+  function lookFor(preset) {
+    const name = PRESET_TIME[preset] || WORLD.timeOfDay || 'morning';
+    return LOOKS[name] || LOOKS.morning;
+  }
 
-  function buildForestLayers() {
+  const layers = {};
+  function mixHex(a, b, k) {
+    const p = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    const [r1, g1, b1] = p(a), [r2, g2, b2] = p(b);
+    const m = (x, y) => Math.round(x + (y - x) * k);
+    return '#' + [m(r1, r2), m(g1, g2), m(b1, b2)].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  /**
+   * A backdrop layer lives at a world DEPTH and is authored in its own
+   * pixels-per-metre, so a distant tree can be painted at a comfortable
+   * resolution and still sit behind the actor's ground plane.
+   *   sx(worldX) -> canvas column, sy(worldY) -> canvas row
+   */
+  function makeLayer(depth, lppm, w, h, ax, ay, paint) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    paint(c.getContext('2d'), {
+      w, h,
+      sx: (worldX) => ax + worldX * lppm,
+      sy: (worldY) => ay - (worldY - G.groundY) * lppm,
+    });
+    return { canvas: c, depth, lppm, ax, ay };
+  }
+
+  /** Painterly tree crown: three value layers of irregular masses + brush light. */
+  function paintedCrown(c, x, y, rx, ry, tones, seed, light) {
+    const R = rng(seed);
+    for (let i = 0; i < 5; i++) {
+      const pts = blob(x + (R() - 0.5) * rx * 0.9, y + (R() - 0.4) * ry * 0.7,
+        rx * (0.42 + R() * 0.26), ry * (0.40 + R() * 0.24), seed + i * 7, { amp: 0.20, n: 20 });
+      Cinema.paint.mass(c, pts, tones[0], { seed: seed + i * 7, inkWidth: 0, hatchAlpha: 0.16, hatchGap: 8 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const pts = blob(x + (R() - 0.5) * rx * 1.05, y + (R() - 0.55) * ry * 0.72,
+        rx * (0.30 + R() * 0.22), ry * (0.28 + R() * 0.20), seed + 40 + i * 9, { amp: 0.22, n: 18 });
+      Cinema.paint.mass(c, pts, tones[1], { seed: seed + 40 + i * 9, inkWidth: 0.7, inkAlpha: 0.24, hatchAlpha: 0.12, wobAmp: 0.3 });
+    }
+    for (let i = 0; i < 4; i++) {
+      const pts = blob(x - rx * 0.16 + (R() - 0.5) * rx * 0.7, y - ry * 0.30 + (R() - 0.5) * ry * 0.4,
+        rx * (0.20 + R() * 0.14), ry * (0.18 + R() * 0.13), seed + 90 + i * 11, { amp: 0.24, n: 14 });
+      c.save(); c.globalAlpha *= 0.66;
+      Cinema.paint.mass(c, pts, tones[2], { seed: seed + 90 + i * 11, inkWidth: 0, hatchAlpha: 0 });
+      c.restore();
+    }
+    // brush light: dry strokes catching the key light on the crown
+    for (let i = 0; i < 7; i++) {
+      const sx = x - rx * 0.55 + R() * rx * 0.8, sy = y - ry * 0.55 + R() * ry * 0.5;
+      const len = rx * (0.25 + R() * 0.4);
+      Cinema.paint.dryBrush(c, [[sx, sy], [sx + len * 0.5, sy - len * 0.18], [sx + len, sy - len * 0.05]],
+        light || tones[3] || '#e2dd9c', 4 + R() * 5, { seed: seed + i * 17, alpha: 0.20 + R() * 0.2, bristles: 4, spread: 0.7 });
+    }
+  }
+
+  // Backdrop layers: each one lives at a world depth and is authored in its
+  // own pixels-per-metre, so distance is real parallax and a distant tree can
+  // still be painted at a comfortable resolution.
+  const LAYER_SPEC = {
+    far: { depth: -26, lppm: 16, w: 1700, h: 640, ax: 850, ay: 470 },
+    mid: { depth: -8, lppm: 40, w: 1500, h: 780, ax: 750, ay: 650 },
+    ground: { depth: G.planeZ, lppm: 48, w: 1500, h: 900, ax: 750, ay: 560 },
+    fg: { depth: -1.6, lppm: 34, w: 1400, h: 640, ax: 700, ay: 560 },
+  };
+
+  function buildForestLayers(look) {
     const sky = document.createElement('canvas'); sky.width = W; sky.height = H;
     {
-      const c = sky.getContext('2d');
+      const c = sky.getContext('2d'); const R = rng(301);
       const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#698a7c'); g.addColorStop(0.55, '#d8d6b4'); g.addColorStop(1, '#f4daa6');
+      g.addColorStop(0, look.skyTop);
+      g.addColorStop(0.42, look.skyMid);
+      g.addColorStop(0.78, look.skyHor);
+      g.addColorStop(1, mixHex(look.skyHor, look.fog, 0.6));
       c.fillStyle = g; c.fillRect(0, 0, W, H);
-    }
-    const far = document.createElement('canvas'); far.width = W + 420; far.height = H;
-    {
-      const c = far.getContext('2d'); const R = rng(301);
-      const ridge = [[0, H], [0, 390]];
-      for (let x = 0; x <= far.width; x += 90) ridge.push([x, 385 + Math.sin(x * 0.008) * 32 + (R() - 0.5) * 18]);
-      ridge.push([far.width, H]);
-      Cinema.paint.mass(c, ridge, '#698074', { seed: 302, inkWidth: 0, hatchAlpha: 0.08 });
-      for (let x = 30; x < far.width; x += 110) {
-        const th = 220 + R() * 140;
-        c.fillStyle = 'rgba(72,94,82,0.58)'; c.fillRect(x - 10, 520 - th, 20, th);
-        Cinema.paint.canopy(c, x, 500 - th, 85 + R() * 30, 62 + R() * 20, ['#4d695e', '#5d7c6e', '#769682', null], 310 + x);
+      for (let i = 0; i < 16; i++) {
+        const cy = 40 + R() * (H * 0.42);
+        const cx = R() * W, w = 180 + R() * 420;
+        Cinema.paint.dryBrush(c, [[cx - w / 2, cy], [cx, cy - 12 - R() * 16], [cx + w / 2, cy + 6]],
+          mixHex(look.skyMid, '#ffffff', 0.35), 22 + R() * 26, { seed: 320 + i, alpha: 0.10 + R() * 0.12, bristles: 6, spread: 0.8 });
       }
+      const sx = look.sunX * W, sy = look.sunY * H;
+      const sg = c.createRadialGradient(sx, sy, 6, sx, sy, 300);
+      sg.addColorStop(0, mixHex(look.sun, '#ffffff', 0.45) + 'cc');
+      sg.addColorStop(0.16, look.sun + '77');
+      sg.addColorStop(1, look.sun + '00');
+      c.fillStyle = sg; c.beginPath(); c.arc(sx, sy, 300, 0, Math.PI * 2); c.fill();
+      c.fillStyle = mixHex(look.sun, '#ffffff', 0.6);
+      c.beginPath(); c.arc(sx, sy, 15, 0, Math.PI * 2); c.fill();
     }
-    const mid = document.createElement('canvas'); mid.width = W + 640; mid.height = H;
-    {
-      const c = mid.getContext('2d'); const R = rng(401);
-      for (let x = 70; x < mid.width; x += 175) {
-        const th = 280 + R() * 120;
-        const trunkPts = [[x - 22, 575], [x - 15, 575 - th * 0.55], [x - 11, 575 - th], [x + 12, 575 - th], [x + 18, 575 - th * 0.5], [x + 28, 575]];
-        Cinema.paint.mass(c, trunkPts, '#5c3c27', { seed: 410 + x, inkWidth: 1.4, rimColor: '#c9a06a', hatchAlpha: 0.24 });
-        Cinema.paint.canopy(c, x, 560 - th, 118 + R() * 32, 84 + R() * 24, ['#233e27', '#355934', '#557d47', '#d8d488'], 450 + x);
+
+    const farSpec = LAYER_SPEC.far;
+    const far = makeLayer(farSpec.depth, farSpec.lppm, farSpec.w, farSpec.h, farSpec.ax, farSpec.ay, (c, M) => {
+      const R = rng(302);
+      // hazy ridge line
+      const ridge = [[-60, M.h], [-60, M.sy(4.2)]];
+      for (let x = -60; x <= M.w + 60; x += 46) ridge.push([x, M.sy(3.4 + Math.sin(x * 0.004) * 0.9 + (R() - 0.5) * 0.5)]);
+      ridge.push([M.w + 60, M.h]);
+      Cinema.paint.mass(c, ridge, look.far, { seed: 303, inkWidth: 0, hatchAlpha: 0.12 });
+      // distant tree line, desaturated by aerial perspective
+      for (let x = -20; x < M.w + 60; x += 26 + R() * 18) {
+        const th = 9 + R() * 6;                         // metres
+        const base = M.sy(0.4 + R() * 0.8);
+        c.fillStyle = mixHex(look.far, look.mid, 0.4);
+        c.fillRect(M.sx(x / 16) - 3, base - th * 16, 6, th * 16);
+        paintedCrown(c, M.sx(x / 16), base - th * 16, 26 + R() * 16, 18 + R() * 10,
+          [mixHex(look.far, look.mid, 0.55), mixHex(look.far, look.mid, 0.32), mixHex(look.far, look.skyHor, 0.4), null],
+          340 + x, mixHex(look.skyHor, '#ffffff', 0.32));
       }
-    }
-    const ground = document.createElement('canvas'); ground.width = W + 720; ground.height = H;
-    {
-      const c = ground.getContext('2d'); const R = rng(501);
-      const g = c.createLinearGradient(0, groundPx - 85, 0, H);
-      g.addColorStop(0, '#3a5732'); g.addColorStop(0.55, '#2b4425'); g.addColorStop(1, '#182917');
-      c.fillStyle = g; c.fillRect(0, groundPx - 85, ground.width, H - (groundPx - 85));
+      // mist band that separates the far layer from the mid layer
+      const mg = c.createLinearGradient(0, M.sy(3.2), 0, M.sy(-1.4));
+      mg.addColorStop(0, mixHex(look.fog, '#ffffff', 0.22) + '00');
+      mg.addColorStop(0.55, mixHex(look.fog, '#ffffff', 0.22) + '88');
+      mg.addColorStop(1, mixHex(look.fog, '#ffffff', 0.22) + '00');
+      c.fillStyle = mg; c.fillRect(0, M.sy(3.2), M.w, M.sy(-1.4) - M.sy(3.2));
+    });
+
+    const midSpec = LAYER_SPEC.mid;
+    const mid = makeLayer(midSpec.depth, midSpec.lppm, midSpec.w, midSpec.h, midSpec.ax, midSpec.ay, (c, M) => {
+      const R = rng(401);
+      for (let wx = -9; wx <= 9.5; wx += 0.85 + R() * 0.9) {
+        const th = 4.4 + R() * 2.6;                      // metres
+        const base = M.sy(0);
+        const x = M.sx(wx), y = M.sy(th);
+        const lean = (R() - 0.5) * 0.5;
+        const tw = 0.11 + R() * 0.08;                    // trunk half width in metres
+        Cinema.paint.mass(c, [
+          [x - tw * 40, base], [x - tw * 26 + lean, base - (base - y) * 0.55], [x - tw * 20 + lean, y],
+          [x + tw * 20 + lean, y], [x + tw * 28 + lean, base - (base - y) * 0.5], [x + tw * 42, base],
+        ], look.trunk, { seed: 410 + wx * 100, inkWidth: 1.2, rimColor: mixHex(look.key, look.trunk, 0.45), hatchAlpha: 0.26 });
+        // root flare so the trunk MEETS the ground
+        Cinema.paint.mass(c, [[M.sx(wx - 0.5), base + 5], [M.sx(wx - 0.22), base - 24], [M.sx(wx + 0.24), base - 22], [M.sx(wx + 0.54), base + 5]],
+          look.trunk, { seed: 430 + wx * 100, inkWidth: 0.8, hatchAlpha: 0.2 });
+        paintedCrown(c, x + lean * 26, y - 10, 74 + R() * 34, 50 + R() * 20, look.canopy, 450 + wx * 100, look.canopy[3]);
+        if (R() > 0.45) {
+          const bx = x + (R() > 0.5 ? 1 : -1) * (34 + R() * 26), by = M.sy(th * (0.52 + R() * 0.22));
+          Cinema.paint.dryBrush(c, [[x, by + 24], [bx, by], [bx + 20, by - 16]], look.trunk, 7 + R() * 5,
+            { seed: 470 + wx * 100, alpha: 0.55, bristles: 4 });
+          paintedCrown(c, bx + 16, by - 12, 40 + R() * 18, 26 + R() * 10, look.canopy, 490 + wx * 100, look.canopy[3]);
+        }
+      }
+    });
+
+    const gSpec = LAYER_SPEC.ground;
+    const ground = makeLayer(gSpec.depth, gSpec.lppm, gSpec.w, gSpec.h, gSpec.ax, gSpec.ay, (c, M) => {
+      const R = rng(501);
+      // A NARROW world-anchored band around the ground line: the path, the
+      // stones and the grass right where the actor walks. The receding ground
+      // behind it is painted in screen space (see drawGroundField).
+      const top = M.sy(0.45), base = M.sy(-0.78);
+      const g = c.createLinearGradient(0, top, 0, base);
+      g.addColorStop(0, look.grass + '00');
+      g.addColorStop(0.16, mixHex(look.grass, look.fog, 0.22) + 'cc');
+      g.addColorStop(0.42, mixHex(look.grass, look.fog, 0.05) + 'ee');
+      g.addColorStop(0.78, look.grass + 'ff');
+      g.addColorStop(1, mixHex(look.grass, '#000000', 0.3) + 'dd');
+      c.fillStyle = g; c.fillRect(0, top, M.w, base - top);
+      // painterly path with rough dry-brush edges
       const pathPts = [];
-      for (let x = 0; x <= ground.width; x += 60) pathPts.push([x, groundPx - 26 + Math.sin(x * 0.005) * 6]);
-      for (let x = ground.width; x >= 0; x -= 60) pathPts.push([x, groundPx + 42 + Math.sin(x * 0.005) * 6]);
-      Cinema.paint.mass(c, pathPts, '#c59d6c', { seed: 510, inkWidth: 0, hatchAlpha: 0.14, shadeColor: '#84603c' });
-      for (let x = 40; x < ground.width; x += 75 + R() * 55) {
-        plant(c, x, groundPx - 28 + (R() - 0.5) * 14, 22 + R() * 12, 2, 520 + x, { stem: '#2b4b28', leaf: '#476e3b', flower: R() > 0.4 ? '#df4b3c' : '#f2cf6c', width: 1.4 });
+      for (let x = -40; x <= M.w + 40; x += 26) pathPts.push([x, M.sy(0.30 + Math.sin(x * 0.012) * 0.07 + (R() - 0.5) * 0.05)]);
+      for (let x = M.w + 40; x >= -40; x -= 26) pathPts.push([x, M.sy(-0.26 + Math.sin(x * 0.012) * 0.09 + (R() - 0.5) * 0.06)]);
+      Cinema.paint.mass(c, pathPts, mixHex(look.path, look.grass, 0.2), { seed: 510, inkWidth: 0, hatchAlpha: 0.18, shadeColor: mixHex(look.path, '#000000', 0.5) });
+      for (let i = 0; i < 60; i++) {
+        const px = R() * M.w, py = M.sy(-0.2 + R() * 0.42);
+        Cinema.paint.dryBrush(c, [[px - 22, py], [px, py - 2], [px + 22, py + 2]],
+          mixHex(look.path, '#ffffff', 0.3), 3 + R() * 4, { seed: 520 + i, alpha: 0.14 + R() * 0.12, bristles: 5 });
       }
-    }
-    const fg = document.createElement('canvas'); fg.width = W + 920; fg.height = H;
-    {
-      const c = fg.getContext('2d');
-      Cinema.paint.canopy(c, 120, 48, 190, 86, ['#112215', '#1d3722', '#2d5031', null], 601);
-      Cinema.paint.canopy(c, 840, 38, 210, 90, ['#112215', '#1d3722', '#2d5031', null], 609);
-      Cinema.paint.canopy(c, 1520, 46, 200, 88, ['#112215', '#1d3722', '#2d5031', null], 617);
-    }
+      // dry-brush moss tufts and flowers along the walking band
+      for (let i = 0; i < 420; i++) {
+        const wx = (R() - 0.5) * 26;
+        const depth = R();
+        const px = M.sx(wx);
+        const py = M.sy(0.34 - depth * 1.05);
+        const len = 5 + (1 - depth) * 16 + R() * 7;
+        const tone = R() > 0.45 ? look.grassLit : mixHex(look.grass, '#000000', 0.34);
+        Cinema.paint.dryBrush(c, [[px, py], [px + (R() - 0.5) * 5, py - len * 0.6], [px + (R() - 0.5) * 9, py - len]],
+          tone, 2 + (1 - depth) * 3 + R() * 2, { seed: 540 + i, alpha: 0.20 + R() * 0.26, bristles: 3, spread: 0.8 });
+      }
+      for (let wx = -13; wx <= 13; wx += 0.9 + R() * 0.9) {
+        plant(c, M.sx(wx), M.sy(0.30 + (R() - 0.5) * 0.18), 5 + R() * 4, 1.0, 560 + wx * 40,
+          { stem: mixHex(look.grass, '#000000', 0.25), leaf: look.grassLit, flower: R() > 0.55 ? '#c9563f' : '#d8bd72', width: 0.8 });
+      }
+      // stepping stones sit ON the ground line
+      for (const s of STONES) {
+        const sx = M.sx(s.x), sy = M.sy(s.top);
+        const rw = s.radius * 48 * 1.25, rh = Math.max(4, (s.top - G.groundY) * 48 * 0.75 + 4);
+        Cinema.paint.mass(c, blob(sx, sy, rw, rh, 700 + s.x, { amp: 0.16, n: 18 }),
+          mixHex('#b9a488', look.fog, 0.18), { seed: 700 + s.x, inkWidth: 1.0, hatchAlpha: 0.18, rimColor: mixHex(look.key, '#ffffff', 0.3) });
+      }
+    });
+
+    const fgSpec = LAYER_SPEC.fg;
+    const fg = makeLayer(fgSpec.depth, fgSpec.lppm, fgSpec.w, fgSpec.h, fgSpec.ax, fgSpec.ay, (c, M) => {
+      const tones = [look.near, mixHex(look.near, '#000000', 0.3), mixHex(look.near, look.key, 0.18), null];
+      paintedCrown(c, M.sx(-7.5), M.sy(6.6), 118, 44, tones, 601, mixHex(look.key, '#ffffff', 0.2));
+      paintedCrown(c, M.sx(1.2), M.sy(7.4), 132, 48, tones, 609, mixHex(look.key, '#ffffff', 0.2));
+      paintedCrown(c, M.sx(9.0), M.sy(6.8), 120, 45, tones, 617, mixHex(look.key, '#ffffff', 0.2));
+    });
     return { sky, far, mid, ground, fg };
   }
 
-  function buildCottageLayers() {
-    const sky = document.createElement('canvas'); sky.width = W; sky.height = H;
-    {
-      const c = sky.getContext('2d'); const R = rng(701);
-      const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#121b30'); g.addColorStop(0.46, '#3b445c'); g.addColorStop(0.78, '#c47c4f'); g.addColorStop(1, '#e8ae72');
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
-      for (let i = 0; i < 38; i++) {
-        c.fillStyle = `rgba(255,244,212,${(0.25 + R() * 0.6).toFixed(2)})`;
-        c.beginPath(); c.arc(R() * W, 35 + R() * 210, 0.9 + R() * 1.4, 0, Math.PI * 2); c.fill();
+  function buildCottageLayers(look) {
+    const L = buildForestLayers(look);
+    // The cottage is painted in its OWN high-resolution world layer so the
+    // masonry reads as painted stone instead of giant flat blocks.
+    const u = 170;                                     // layer pixels per metre
+    const homeX = 3.9;                                 // world x of the cottage
+    const cottage = makeLayer(G.planeZ, u, 1200, 900, 120, 840, (c, M) => {
+      const R = rng(730);
+      const cx = M.sx(homeX), cy = M.sy(0);
+      const HW = 1.55, WH = 1.95, RH = 2.95;           // half width, wall height, roof height
+      Cinema.paint.mass(c, [[cx - HW * u, cy], [cx - (HW - 0.08) * u, cy - WH * u], [cx + (HW - 0.08) * u, cy - WH * u], [cx + HW * u, cy]],
+        '#b79e7d', { seed: 740, inkWidth: 1.8, hatchAlpha: 0.24 });
+      const sCols = ['#9c8467', '#bda487', '#8d7458', '#ab9277'];
+      for (let i = 0; i < 260; i++) {
+        const bx = cx - (HW - 0.15) * u + R() * (HW * 2 - 0.3) * u, by = cy - (WH - 0.15) * u + R() * (WH - 0.2) * u;
+        Cinema.paint.mass(c, blob(bx, by, (0.055 + R() * 0.075) * u, (0.036 + R() * 0.03) * u, 741 + i, { amp: 0.14, n: 12 }),
+          sCols[i % 4], { seed: 741 + i, inkWidth: 0.5, inkAlpha: 0.28, hatchAlpha: 0.07 });
       }
-    }
-    const far = document.createElement('canvas'); far.width = W + 300; far.height = H;
-    {
-      const c = far.getContext('2d');
-      for (let x = 40; x < far.width; x += 125) {
-        Cinema.paint.canopy(c, x, 370, 95, 76, ['#152520', '#21362d', '#314c3d', null], 710 + x);
+      for (let i = 0; i < 70; i++) {
+        const bx = cx - (HW - 0.15) * u + R() * (HW * 2 - 0.3) * u, by = cy - (WH - 0.15) * u + R() * (WH - 0.2) * u;
+        Cinema.paint.dryBrush(c, [[bx - 8, by], [bx, by - 3], [bx + 8, by + 1]],
+          R() > 0.5 ? 'rgba(228,214,188,0.30)' : 'rgba(58,46,34,0.28)', 3 + R() * 4,
+          { seed: 790 + i, alpha: 0.22 + R() * 0.2, bristles: 3 });
       }
-    }
-    const ground = document.createElement('canvas'); ground.width = W + 300; ground.height = H;
-    {
-      const c = ground.getContext('2d'); const R = rng(730);
-      const g = c.createLinearGradient(0, 420, 0, H);
-      g.addColorStop(0, '#2a4128'); g.addColorStop(1, '#142014');
-      c.fillStyle = g; c.fillRect(0, 420, ground.width, H - 420);
-
-      // Rich stone-masonry storybook cottage (NO MS-Paint yellow rectangle!)
-      const cx = 1040, cy = groundPx - 14;
-      Cinema.paint.mass(c, [[cx - 178, cy], [cx - 172, cy - 224], [cx + 172, cy - 224], [cx + 180, cy]], '#b79e7d', { seed: 740, inkWidth: 1.8, hatchAlpha: 0.24 });
-      // Hand-laid fieldstone masonry blocks
-      const sCols = ['#a68d6f', '#c7b090', '#967c60', '#b59c7c'];
-      for (let i = 0; i < 42; i++) {
-        const bx = cx - 156 + R() * 290, by = cy - 208 + R() * 188;
-        const pts = blob(bx, by, 14 + R() * 16, 8 + R() * 7, 741 + i, { amp: 0.14, n: 12 });
-        Cinema.paint.mass(c, pts, sCols[i % 4], { seed: 741 + i, inkWidth: 0.8, inkAlpha: 0.35, hatchAlpha: 0.08 });
+      // chimney
+      Cinema.paint.mass(c, [[cx + 0.62 * u, cy - RH * u + 0.12 * u], [cx + 0.92 * u, cy - RH * u + 0.12 * u], [cx + 0.95 * u, cy - (WH + 0.12) * u], [cx + 0.6 * u, cy - (WH + 0.12) * u]],
+        '#7c6958', { seed: 743, inkWidth: 1.5 });
+      // pitched slate roof
+      Cinema.paint.mass(c, [[cx - 1.85 * u, cy - (WH - 0.05) * u], [cx, cy - RH * u], [cx + 1.9 * u, cy - (WH - 0.05) * u], [cx + 1.6 * u, cy - (WH - 0.17) * u], [cx - 1.6 * u, cy - (WH - 0.17) * u]],
+        '#622e20', { seed: 744, inkWidth: 1.9, hatchAlpha: 0.28, rimColor: '#d98a52' });
+      for (let i = 0; i < 110; i++) {
+        const bx = cx - 1.7 * u + R() * 3.4 * u, by = cy - (RH - 0.25) * u + R() * (RH - WH) * u;
+        Cinema.paint.dryBrush(c, [[bx - 7, by], [bx, by - 2], [bx + 7, by + 1]],
+          R() > 0.5 ? 'rgba(214,120,84,0.30)' : 'rgba(48,20,14,0.32)', 3 + R() * 4,
+          { seed: 810 + i, alpha: 0.22 + R() * 0.2, bristles: 3 });
       }
-      // Stone chimney + pitched timber-eave slate roof
-      Cinema.paint.mass(c, [[cx + 76, cy - 292], [cx + 114, cy - 292], [cx + 118, cy - 205], [cx + 72, cy - 205]], '#7c6958', { seed: 743, inkWidth: 1.5 });
-      Cinema.paint.mass(c, [[cx - 216, cy - 214], [cx, cy - 360], [cx + 220, cy - 214], [cx + 190, cy - 202], [cx - 190, cy - 202]], '#622e20', { seed: 744, inkWidth: 1.9, hatchAlpha: 0.28, rimColor: '#d98a52' });
-      // Arched glowing doorway + swung wooden door + mullioned window
-      Cinema.paint.mass(c, [[cx - 112, cy], [cx - 112, cy - 134], [cx - 66, cy - 156], [cx - 20, cy - 134], [cx - 20, cy]], '#ffe496', { seed: 745, inkWidth: 1.8, hatchAlpha: 0 });
-      Cinema.paint.mass(c, [[cx - 112, cy - 130], [cx - 84, cy - 120], [cx - 84, cy], [cx - 112, cy]], '#5e3620', { seed: 746, inkWidth: 1.5 });
-      Cinema.paint.mass(c, [[cx + 38, cy - 146], [cx + 132, cy - 146], [cx + 132, cy - 72], [cx + 38, cy - 72]], '#ffdf88', { seed: 748, inkWidth: 1.8, hatchAlpha: 0 });
-      c.strokeStyle = '#3f2618'; c.lineWidth = 4;
-      c.beginPath(); c.moveTo(cx + 85, cy - 146); c.lineTo(cx + 85, cy - 72); c.moveTo(cx + 38, cy - 109); c.lineTo(cx + 132, cy - 109); c.stroke();
-      // Hanging wrought-iron glowing lantern beside doorway
-      c.strokeStyle = '#241a16'; c.lineWidth = 3;
-      c.beginPath(); c.moveTo(cx - 16, cy - 138); c.lineTo(cx + 6, cy - 138); c.lineTo(cx + 6, cy - 122); c.stroke();
-      const lg = c.createRadialGradient(cx + 6, cy - 114, 4, cx + 6, cy - 114, 150);
+      // arched doorway with a warm glow
+      const dw = 0.42, dh = 1.18;
+      const arch = [];
+      for (let i = 0; i <= 12; i++) {
+        const a = Math.PI - (i / 12) * Math.PI;
+        arch.push([cx + Math.cos(a) * dw * u, cy - dh * u - Math.sin(a) * dw * 0.55 * u]);
+      }
+      arch.push([cx + dw * u, cy]);
+      arch.push([cx - dw * u, cy]);
+      Cinema.paint.mass(c, arch, '#ffe496', { seed: 745, inkWidth: 1.6, hatchAlpha: 0 });
+      const dg = c.createLinearGradient(cx - dw * u, cy - dh * u, cx + dw * u, cy);
+      dg.addColorStop(0, 'rgba(255,238,170,0.9)'); dg.addColorStop(1, 'rgba(240,170,70,0.75)');
+      c.save(); c.globalAlpha = 0.85; c.fillStyle = dg;
+      c.beginPath(); c.moveTo(cx - dw * u, cy);
+      c.lineTo(cx - dw * u, cy - dh * u);
+      c.quadraticCurveTo(cx, cy - dh * u - dw * 0.62 * u, cx + dw * u, cy - dh * u);
+      c.lineTo(cx + dw * u, cy); c.closePath(); c.fill(); c.restore();
+      // the swung timber door
+      Cinema.paint.mass(c, [[cx - dw * u, cy - dh * u + 0.06 * u], [cx - dw * 0.36 * u, cy - dh * u + 0.1 * u], [cx - dw * 0.36 * u, cy], [cx - dw * u, cy]],
+        '#5e3620', { seed: 746, inkWidth: 1.5 });
+      // mullioned window
+      Cinema.paint.mass(c, [[cx + 0.42 * u, cy - 1.55 * u], [cx + 1.18 * u, cy - 1.55 * u], [cx + 1.18 * u, cy - 0.85 * u], [cx + 0.42 * u, cy - 0.85 * u]],
+        '#ffdf88', { seed: 748, inkWidth: 1.6, hatchAlpha: 0 });
+      c.strokeStyle = '#3f2618'; c.lineWidth = Math.max(2, 0.05 * u);
+      c.beginPath();
+      c.moveTo(cx + 0.8 * u, cy - 1.55 * u); c.lineTo(cx + 0.8 * u, cy - 0.85 * u);
+      c.moveTo(cx + 0.42 * u, cy - 1.2 * u); c.lineTo(cx + 1.18 * u, cy - 1.2 * u); c.stroke();
+      // wrought-iron lantern beside the door
+      c.strokeStyle = '#241a16'; c.lineWidth = Math.max(2, 0.035 * u);
+      c.beginPath();
+      c.moveTo(cx - 0.62 * u, cy - 1.4 * u); c.lineTo(cx - 0.44 * u, cy - 1.4 * u); c.lineTo(cx - 0.44 * u, cy - 1.26 * u); c.stroke();
+      const lg = c.createRadialGradient(cx - 0.44 * u, cy - 1.18 * u, 3, cx - 0.44 * u, cy - 1.18 * u, 1.1 * u);
       lg.addColorStop(0, 'rgba(255,232,146,0.75)'); lg.addColorStop(0.35, 'rgba(255,190,90,0.24)'); lg.addColorStop(1, 'rgba(255,170,70,0)');
-      c.fillStyle = lg; c.beginPath(); c.arc(cx + 6, cy - 114, 150, 0, Math.PI * 2); c.fill();
-      Cinema.paint.mass(c, [[cx - 2, cy - 122], [cx + 14, cy - 122], [cx + 12, cy - 104], [cx, cy - 104]], '#fff2b0', { seed: 749, inkWidth: 1.5, inkColor: '#2c1e16', hatchAlpha: 0 });
-
-      // Stepping stones along actor walk path
-      for (const sx of [320, 460, 600, 740, 880]) {
-        const pts = blob(sx, groundPx + 2, 46, 13, 760 + sx, { amp: 0.12, n: 18 });
-        Cinema.paint.mass(c, pts, '#cab28c', { seed: 760 + sx, inkWidth: 1.3, hatchAlpha: 0.14 });
+      c.fillStyle = lg; c.beginPath(); c.arc(cx - 0.44 * u, cy - 1.18 * u, 1.1 * u, 0, Math.PI * 2); c.fill();
+      Cinema.paint.mass(c, [[cx - 0.5 * u, cy - 1.26 * u], [cx - 0.38 * u, cy - 1.26 * u], [cx - 0.4 * u, cy - 1.1 * u], [cx - 0.48 * u, cy - 1.1 * u]],
+        '#fff2b0', { seed: 749, inkWidth: 1.4, inkColor: '#2c1e16', hatchAlpha: 0 });
+      // the cottage's own stepping stones lead to the door
+      for (const wx of [homeX - 1.9, homeX - 1.35, homeX - 0.85]) {
+        Cinema.paint.mass(c, blob(M.sx(wx), M.sy(-0.02), 0.34 * u, 0.1 * u, 760 + wx * 10, { amp: 0.12, n: 18 }),
+          '#cab28c', { seed: 760 + wx * 10, inkWidth: 1.1, hatchAlpha: 0.14 });
       }
-    }
-    return { sky, far, mid: null, ground, fg: null };
+    });
+    L.cottage = cottage;
+    return L;
   }
 
   function getWorld(preset) {
-    if (!layers[preset]) layers[preset] = preset === 'twilight_cottage' ? buildCottageLayers() : buildForestLayers();
-    return layers[preset];
+    const look = lookFor(preset);
+    const key = preset + ':' + look.skyTop;
+    if (!layers[key]) layers[key] = preset === 'twilight_cottage' ? buildCottageLayers(look) : buildForestLayers(look);
+    return layers[key];
+  }
+
+  // ==========================================================================
+  // 2.5D CAMERA — the shot's camFrom/camTo/lookFrom/lookTo/lens really drive
+  // a dolly and a field of view; every layer is placed by projection.
+  // ==========================================================================
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm3 = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+  function makeCamera(sh, u, barH) {
+    const C = [
+      lerpN(sh.camFrom[0], sh.camTo[0], u),
+      lerpN(sh.camFrom[1], sh.camTo[1], u),
+      lerpN(sh.camFrom[2], sh.camTo[2], u),
+    ];
+    const T = [
+      lerpN(sh.lookFrom[0], sh.lookTo[0], u),
+      lerpN(sh.lookFrom[1], sh.lookTo[1], u),
+      lerpN(sh.lookFrom[2] ?? G.planeZ, sh.lookTo[2] ?? G.planeZ, u),
+    ];
+    const lens = sh.lens || 42;
+    const fovY = 2 * Math.atan(12 / lens);       // 35mm-equivalent vertical FOV
+    const f = (H / 2) / Math.tan(fovY / 2);      // focal length in pixels
+    const aim = (target) => {
+      const fwd = norm3(sub3(target, C));
+      const right = norm3(cross3(fwd, [0, 1, 0]));
+      return { C, T: target, fwd, right, up: cross3(right, fwd), f, fovY, lens };
+    };
+    let cam = aim(T);
+    // Ground-aware framing: the shot may aim high, but the ground line the
+    // actor stands on must stay inside the frame, otherwise the feet (and the
+    // contact shadow) would be cropped away.
+    const usableBottom = H - barH - 10;
+    for (let i = 0; i < 3; i++) {
+      const p = project(cam, [0, G.groundY, G.planeZ]);
+      if (!p || p[1] <= usableBottom) break;
+      const zc = Math.hypot(T[0] - C[0], T[1] - C[1], T[2] - C[2]);
+      T[1] -= ((p[1] - usableBottom) * zc) / f;
+      cam = aim(T);
+    }
+    return cam;
+  }
+  function project(cam, P) {
+    const rel = sub3(P, cam.C);
+    const zc = dot3(rel, cam.fwd);
+    if (zc <= 0.05) return null;
+    return [W / 2 + cam.f * dot3(rel, cam.right) / zc, H / 2 - cam.f * dot3(rel, cam.up) / zc];
+  }
+  /**
+   * Draw a world layer: its anchor pixel (ax, ay) is pinned to the projected
+   * world origin at the layer's depth, so depth becomes real parallax and the
+   * layer scales with the camera dolly and the lens.
+   */
+  function drawWorldLayer(target, layer, cam, alpha, blur) {
+    if (!layer) return;
+    const p0 = project(cam, [0, G.groundY, layer.depth]);
+    const p1 = project(cam, [1, G.groundY, layer.depth]);
+    if (!p0 || !p1) return;
+    const perMetre = p1[0] - p0[0];
+    const k = perMetre / layer.lppm;
+    if (!isFinite(k) || k === 0) return;
+    target.save();
+    if (alpha !== undefined) target.globalAlpha *= alpha;
+    if (blur) target.filter = 'blur(' + blur + 'px)';
+    target.setTransform(k, 0, 0, k, p0[0] - layer.ax * k, p0[1] - layer.ay * k);
+    target.drawImage(layer.canvas, 0, 0);
+    target.restore();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  /** The actor canvas is just another world layer: stage pixels at the plane. */
+  const actorLayer = () => ({
+    canvas: charCanvas, depth: G.planeZ, lppm: G.zoom, ax: G.atPx, ay: G.groundPx,
+  });
+
+  /**
+   * The receding ground BEHIND the action plane is painted in screen space:
+   * a horizon-anchored field that compresses towards the horizon, so the
+   * backdrop never reads as one flat green band.
+   */
+  function drawGroundField(ctx, cam, look) {
+    const gl = project(cam, [0, G.groundY, G.planeZ]);
+    if (!gl) return;
+    const far = project(cam, [0, G.groundY, -120]);
+    const horizon = Math.min(gl[1] - 8, far ? far[1] : gl[1] - 220);
+    const R = rng(6161);
+    const total = Math.max(1, H - horizon);
+    const g = ctx.createLinearGradient(0, horizon, 0, H);
+    const at = (v) => clamp01(v / total);
+    g.addColorStop(0, mixHex(look.grass, look.fog, 0.78));
+    g.addColorStop(at(28), mixHex(look.grass, look.fog, 0.46));
+    g.addColorStop(at(90), mixHex(look.grass, look.fog, 0.18));
+    g.addColorStop(at((gl[1] - horizon) * 0.98), look.grass);
+    g.addColorStop(1, mixHex(look.grass, '#000000', 0.42));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizon, W, H - horizon);
+    // broken value patches so the field is never one flat colour
+    for (let i = 0; i < 70; i++) {
+      const u = R() * R();
+      const y = horizon + u * (gl[1] - horizon) + R() * 40;
+      const x = R() * W;
+      const rr = 40 + (1 - u) * 260;
+      const tone = R() > 0.5 ? look.grassLit : mixHex(look.grass, '#000000', 0.45);
+      const pg = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      pg.addColorStop(0, tone + '44');
+      pg.addColorStop(0.7, tone + '1c');
+      pg.addColorStop(1, tone + '00');
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(1, 0.26); ctx.translate(-x, -y);
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    // foreshortened grass: dense and tiny at the horizon, larger near the front
+    const band = Math.max(40, gl[1] - horizon);
+    for (let i = 0; i < 460; i++) {
+      const u = Math.pow(R(), 1.8);
+      const y = horizon + u * band;
+      const x = R() * W;
+      const len = 3 + u * 26 + R() * 6;
+      const tone = R() > 0.45 ? look.grassLit : mixHex(look.grass, '#000000', 0.32);
+      Cinema.paint.dryBrush(ctx, [[x, y], [x + (R() - 0.5) * 5, y - len * 0.6], [x + (R() - 0.5) * 9, y - len]],
+        tone, 2 + u * 5 + R() * 2, { seed: 6160 + i, alpha: 0.14 + u * 0.26, bristles: 3, spread: 0.8 });
+    }
   }
 
   function evalCreatureKey(kf, t) {
@@ -273,79 +685,125 @@
     const sh = shotAt(t);
     const u = ease((t - sh.t0) / Math.max(0.01, sh.t1 - sh.t0));
     const preset = sh.worldPreset || WORLD.preset || 'forest_path';
+    const look = lookFor(preset);
     const L = getWorld(preset);
+    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
+    const cam = makeCamera(sh, u, barH);
 
-    const camZ = lerpN(sh.camFrom[2], sh.camTo[2], u);
-    const camX = lerpN(sh.camFrom[0], sh.camTo[0], u);
-    const lookX = lerpN(sh.lookFrom[0], sh.lookTo[0], u);
-    const lookY = lerpN(sh.lookFrom[1], sh.lookTo[1], u);
-    const zoom = clamp01((13.0 - Math.max(4.8, camZ)) / 9.2) * 0.72 + 1.0;
-    const panPx = (camX + lookX) * 34;
-    const focusX = clamp01((W * 0.5 + lookX * 78) / W) * W;
-    const focusY = Math.min(H * 0.54, Math.max(H * 0.42, H * 0.52 - (lookY - 1.55) * 90));
-
-    // Render visible actors + creatures + scene lighting tint
+    // ---- actors composited into the stage layer (stage pixels) --------------
     const cctx = charCanvas.getContext('2d');
     cctx.clearRect(0, 0, W, H);
     for (const entry of actorEntries) {
       if (!isActorVisible(entry.name, t, sh)) continue;
       entry.film.draw(entry.canvas, t);
+      drawActorPropsOverlay(entry.canvas.getContext('2d'), entry, t);
       const j = entry.film.joints(entry.name, t);
-      if (j) {
-        const [ax] = jointToPx(j, [0, 0]);
-        cctx.fillStyle = 'rgba(10,14,12,0.34)';
-        cctx.beginPath(); cctx.ellipse(ax, groundPx + 2, 34, 7, 0, 0, Math.PI * 2); cctx.fill();
-      }
+      if (!j) continue;
+      const [ax] = jointToPx(j, [0, 0]);
+      const row = groundRowAt(ax);
+      const lift = groundPx - row;                 // >0 when the actor stands on a stone
+      cctx.save();
+      cctx.translate(0, -lift);
       cctx.drawImage(entry.canvas, 0, 0);
-      drawActorPropsOverlay(cctx, entry, t);
+      cctx.restore();
+      // contact shadow ON the ground the actor stands on
+      cctx.save();
+      cctx.fillStyle = 'rgba(10,14,12,0.34)';
+      cctx.beginPath();
+      cctx.ellipse(ax, row + 2, 30 + lift * 0.2, 6, 0, 0, Math.PI * 2);
+      cctx.fill();
+      cctx.restore();
     }
     for (const cr of sceneCfg.creatures || []) {
       const st = evalCreatureKey(cr.keyframes, t);
       if ((st.alpha ?? 1) <= 0.01) continue;
       if (cr.kind === 'wolf') {
         const sc = (st.scale ?? 1) * (cr.scale ?? 1);
-        const gy = st.y ?? groundPx;
-        const gait = Cinema.gaitQuadruped({ worldX: st.x, originX: cr.keyframes[0].x, groundY: () => gy, facing: st.facing ?? -1, scale: sc, moving: st.moving ?? 0, bodyLen: 94, legLen: 56 });
-        Cinema.drawWolf(cctx, gait, { t, color: cr.color || '#3b424d', eyeColor: cr.eyeColor || '#f4b538', viseme: cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : null, alpha: st.alpha ?? 1 });
+        const gait = Cinema.gaitQuadruped({
+          worldX: st.x, originX: cr.keyframes[0].x,
+          groundY: (wx) => groundRowAt(wx),
+          facing: st.facing ?? -1, scale: sc, moving: st.moving ?? 0,
+          bodyLen: 94, legLen: 56,
+        });
+        Cinema.drawWolf(cctx, gait, {
+          t, color: cr.color || '#3b424d', eyeColor: cr.eyeColor || '#f4b538',
+          viseme: cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : null, alpha: st.alpha ?? 1,
+        });
       }
     }
-    if (preset === 'twilight_cottage') {
-      cctx.save(); cctx.globalCompositeOperation = 'source-atop';
+    // scene lighting tint on the actor layer
+    if (preset === 'twilight_cottage' || look.warm < 0.5) {
+      cctx.save();
+      cctx.globalCompositeOperation = 'source-atop';
       const g = cctx.createLinearGradient(0, 0, W, 0);
       g.addColorStop(0, 'rgba(26,38,68,0.28)'); g.addColorStop(0.65, 'rgba(60,46,38,0.12)'); g.addColorStop(1, 'rgba(255,186,92,0.26)');
       cctx.fillStyle = g; cctx.fillRect(0, 0, W, H); cctx.restore();
+    } else if (look.warm > 0.75) {
+      cctx.save();
+      cctx.globalCompositeOperation = 'source-atop';
+      cctx.fillStyle = 'rgba(255,196,120,0.16)';
+      cctx.fillRect(0, 0, W, H); cctx.restore();
     }
 
+    // ---- backdrop, projected by the real camera ---------------------------
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    ctx.save();
-    ctx.translate(W * 0.5, H * 0.5); ctx.scale(zoom, zoom); ctx.translate(-focusX, -focusY);
-    ctx.drawImage(L.sky, focusX - W * 0.5, focusY - H * 0.5);
-    if (zoom > 1.2) ctx.filter = `blur(${((zoom - 1.15) * 3.2).toFixed(1)}px)`;
-    ctx.drawImage(L.far, -panPx * 0.30 - 80, 0);
-    if (L.mid) ctx.drawImage(L.mid, -panPx * 0.65 - 120, 0);
-    ctx.filter = 'none';
-    ctx.drawImage(L.ground, -panPx * 1.0 - 120, 0);
-    ctx.drawImage(charCanvas, 0, 0);
-    if (L.fg) {
-      ctx.save(); ctx.filter = 'blur(3px)';
-      ctx.drawImage(L.fg, -panPx * 1.45 - 140, 0); ctx.restore();
-    }
-    ctx.restore();
+    ctx.drawImage(L.sky, 0, 0, W, H);
+    drawWorldLayer(ctx, L.far, cam, 0.96, '0.6px');
+    drawWorldLayer(ctx, L.mid, cam, 1, '0.35px');
+    // the receding ground field sits behind the action plane
+    drawGroundField(ctx, cam, look);
+    drawWorldLayer(ctx, L.ground, cam);
+    if (L.cottage) drawWorldLayer(ctx, L.cottage, cam);
+    // actors live on the SAME ground plane as the backdrop ground line
+    drawWorldLayer(ctx, actorLayer(), cam);
+    drawWorldLayer(ctx, L.fg, cam, 0.85, '4px');
 
-    if (preset === 'forest_path') {
-      ctx.save(); ctx.globalCompositeOperation = 'screen';
-      for (let i = 0; i < 4; i++) {
-        const bx = 180 + i * 265 + Math.sin(t * 0.5 + i) * 14;
+    // ---- light shafts / weather -------------------------------------------
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (look.warm > 0.4) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 3; i++) {
+        const bx = 240 + i * 340 + Math.sin(t * 0.5 + i) * 14;
         const g = ctx.createLinearGradient(bx, 0, bx + 180, H);
-        g.addColorStop(0, 'rgba(255,238,184,0.16)'); g.addColorStop(1, 'rgba(255,210,120,0)');
+        g.addColorStop(0, 'rgba(255,238,184,0.09)'); g.addColorStop(1, 'rgba(255,210,120,0)');
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.moveTo(bx - 30, 0); ctx.lineTo(bx + 54, 0); ctx.lineTo(bx + 250, H); ctx.lineTo(bx + 115, H); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }
+    const weather = WORLD.weather || 'none';
+    if (weather === 'motes' || weather === 'fireflies' || weather === 'snow' || weather === 'rain') {
+      ctx.save();
+      const R = rng(4242);
+      const n = weather === 'rain' ? 220 : 130;
+      for (let i = 0; i < n; i++) {
+        const sx = R() * W, sy = R() * H, sp = 0.4 + R() * 1.4;
+        const yy = (sy + t * sp * 60) % H;
+        if (weather === 'rain') {
+          ctx.strokeStyle = 'rgba(200,220,245,0.35)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(sx, yy); ctx.lineTo(sx - 5, yy + 22); ctx.stroke();
+        } else if (weather === 'snow') {
+          ctx.fillStyle = 'rgba(240,246,255,0.55)';
+          ctx.beginPath(); ctx.arc(sx + Math.sin(t * sp + i) * 12, yy, 1.4 + R() * 1.8, 0, Math.PI * 2); ctx.fill();
+        } else {
+          const glow = weather === 'fireflies' ? 'rgba(255,226,120,' : 'rgba(255,240,190,';
+          ctx.fillStyle = glow + (0.18 + 0.5 * Math.abs(Math.sin(t * sp + i))) + ')';
+          ctx.beginPath(); ctx.arc(sx + Math.sin(t * sp * 0.7 + i) * 16, yy, 1.2 + R() * 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
 
-    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
-    Cinema.paint.grade(ctx, W, H, { paperAlpha: M.paperGrain ?? 0.14, vignette: 0.34, scopeBar: barH });
+    // ---- grade -------------------------------------------------------------
+    Cinema.paint.grade(ctx, W, H, {
+      paperAlpha: M.paperGrain ?? 0.14,
+      vignette: 0.34,
+      scopeBar: barH,
+      tintColor: look.skyMid,
+      tintAlpha: 0.06,
+    });
 
     let black = 0;
     if (t < 0.5) black = 1 - t / 0.5;
@@ -369,6 +827,43 @@
   window.PIPELINE = {
     duration: DUR, fps: FPS, renderAt: renderFrame,
     frameData() { return stageC.toDataURL('image/jpeg', 0.94).split(',')[1]; },
+  };
+  // diagnostics for the stage self-check (used by the render harness)
+  window.__stageDiag = (t) => {
+    const sh = shotAt(t);
+    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
+    const cam = makeCamera(sh, 0, barH);
+    const g0 = project(cam, [0, G.groundY, G.planeZ]);
+    const out = { groundLineY: g0 ? Math.round(g0[1]) : null, groundPx: G.groundPx, zoom: G.zoom, actors: [] };
+    for (const entry of actorEntries) {
+      const j = entry.film.joints(entry.name, t);
+      if (!j) continue;
+      const ankle = j.legs?.[0]?.ankle;
+      const headWorld = j.head ? jointToPx(j, j.head) : null;
+      let head = null;
+      if (headWorld) {
+        const p = project(cam, [pxToWorldX(headWorld[0]), pxToWorldY(headWorld[1]), G.planeZ]);
+        const p2 = project(cam, [pxToWorldX(headWorld[0]) + 1, pxToWorldY(headWorld[1]), G.planeZ]);
+        const perMetre = p && p2 ? p2[0] - p[0] : 0;
+        head = {
+          x: p ? Math.round(p[0]) : null,
+          y: p ? Math.round(p[1]) : null,
+          widthPx: Math.round(0.28 * (j.size?.head || 1) * perMetre),
+          stageHeadWidthPx: Math.round(headWidthPx(j)),
+          overlayHoodStagePx: entry.hasHood ? 0 : Math.round(46 * propScale(j, 46)),
+        };
+      }
+      out.actors.push({
+        name: entry.name,
+        hasHood: entry.hasHood,
+        personKeys: Object.keys(sceneCfg.people || {}),
+        stageX: Math.round(jointToPx(j, [0, 0])[0]),
+        ankleY: ankle ? Math.round(jointToPx(j, ankle)[1]) : null,
+        ankleM: ankle ? ankle[1] : null,
+        head,
+      });
+    }
+    return out;
   };
   renderFrame(0);
   window.PIPELINE_READY = true;

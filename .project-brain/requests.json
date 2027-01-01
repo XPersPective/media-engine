@@ -30,6 +30,16 @@
       "status": "linked",
       "task": "PB-003",
       "resume_task": "PB-001"
+    },
+    {
+      "id": "RQ-004",
+      "items": [
+        "Sinematik kalite fix dongusu: 4 adaptorde (canvas2d, charai, threejs, hybrid) Kirmizi Baslikli Kiz filmi yeniden uretilecek; kor eleştirmen ajanlarla (blind, hard, acimasiz) puanlanacak; sistem duzeltmesi (skill + engine + adapter) yapilacak; her tur exp-vN tag'i; en yuksek kalite bulununca master'a birlestirilecek. Ayrica YouTube arastirmasi (son 2-3 ay, buyuk model olmadan canvas2d/motion/animasyon teknikleri) Project Brain'a is olarak eklenecek."
+      ],
+      "relation": "new-work",
+      "status": "open",
+      "task": "",
+      "resume_task": "PB-001"
     }
   ]
 }

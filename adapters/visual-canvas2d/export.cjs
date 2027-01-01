@@ -49,11 +49,27 @@ function exec(name,args,cwd){
 }
 const png=s=>{assert(s.startsWith('data:image/png;base64,'));return Buffer.from(s.split(',')[1],'base64')};
 
+// The exported film must survive being copied out of the repo: relative
+// <script src="../../../engines/canvas2d/core.js"> breaks the moment the
+// destination directory changes, which silently killed a whole render round.
+// Inline the engine files so the artifact is self-contained.
+function inlineEngineScripts(html,filmPath){
+  return html.replace(/<script\s+src=["']([^"']+)["']\s*><\/script>/g,(m,src)=>{
+    if(/^(?:https?:)?\/\//.test(src))return m;
+    let abs;
+    try{abs=path.resolve(path.dirname(filmPath),src)}catch{return m}
+    if(!fs.existsSync(abs)||!abs.toLowerCase().endsWith('.js'))return m;
+    const code=fs.readFileSync(abs,'utf8');
+    if(code.includes('</script'))return m;
+    return '<script>/* inlined from '+src.replace(/\*/g,'')+' */\n'+code+'\n</script>';
+  });
+}
+
 function loadPuppeteer(){
   const tryList=[
     process.env.PREVIZ_PUPPETEER,
     'puppeteer-core',
-    'C:/Users/rubicon/.gemini/antigravity/scratch/sinematik-motor/node_modules/puppeteer-core'
+    path.join(__dirname,'..','..','node_modules','puppeteer-core'),
   ].filter(Boolean);
   for(const p of tryList){try{return require(p)}catch{}}
   throw Error('puppeteer-core bulunamadı. PREVIZ_PUPPETEER ayarlayın.');
@@ -71,6 +87,15 @@ function buildLightingLine(q){
   ].filter(Boolean).join('. ');
 }
 
+// Determinism lint: a frame must be a pure function of its frame index.
+// core.js exposes a seeded rng(); Math.random() would make every render differ.
+function lintDeterminism(src){
+  const bad=[];
+  if(/Math\.random\s*\(/.test(src))bad.push('Math.random() — tohumlanmamış rastgelelik (core.js rng(seed) kullan)');
+  if(/Date\.now\s*\(|performance\.now\s*\(/.test(src)&&!/requestAnimationFrame/.test(src))bad.push('Date.now()/performance.now() — kare determinizmi bozulur');
+  return bad;
+}
+
 async function run(){
  const rawArgs=process.argv.slice(2);
  let video=false,audioFile=null;const pos=[];
@@ -82,6 +107,8 @@ async function run(){
  let [film,dest]=pos;
  assert(film&&dest,'node export.cjs film.html yeni-klasor [--video] [--audio=ses.wav]');
  film=fs.realpathSync(film);dest=path.resolve(dest);assert(!fs.existsSync(dest),'Yeni bir çıktı dizini seçin.');
+ const detViolations=lintDeterminism(fs.readFileSync(film,'utf8'));
+ if(detViolations.length)throw Error('Determinism ihlali: '+detViolations.join(' | '));
  if(audioFile){assert(fs.existsSync(audioFile),'Ses dosyası bulunamadı: '+audioFile);assert(video,'--audio için --video gereklidir.')}
  const pp=loadPuppeteer();
  const chrome=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(f=>f&&fs.existsSync(f));
@@ -96,7 +123,8 @@ async function run(){
  const save=(f,data)=>fs.writeFileSync(path.join(dest,f),data);
  const frame=async i=>png(await page.evaluate(i=>{window.__drawFrame(i);return document.getElementById('c').toDataURL('image/png')},i));
  fs.mkdirSync(path.join(dest,'refs'),{recursive:true});
- save('film.html',fs.readFileSync(film));
+ save('film.html',inlineEngineScripts(fs.readFileSync(film,'utf8'),film));
+ save('film.source.html',fs.readFileSync(film,'utf8'));
  for(const r of plan.refs){
   save('refs/'+r.id+'.png',png(await page.evaluate(id=>window.__ref(id),r.id)));save('refs/'+r.id+'.txt',r.prompt+'\n');
  }
@@ -187,6 +215,13 @@ async function run(){
    console.log('encode_ms',ticks)
  }
  assert.equal(errors.length,0,errors.join('\n'));save('manifest.json',JSON.stringify(plan,null,2));
+ // Quality gate: a mediocre film must NOT ship as "done".
+ const gate=path.join(path.resolve(__dirname,'..','..'),'scripts','quality-gate.mjs');
+ if(video&&fs.existsSync(gate)&&(process.env.QUALITY_GATE||'strict')!=='off'){
+   const gr=spawnSync(process.execPath,[gate,dest],{encoding:'utf8',windowsHide:true});
+   console.log(((gr.stdout||'')+(gr.stderr||'')).trim());
+   if(gr.status!==0){console.error('KALİTE KAPISI: film reddedildi. (QUALITY_GATE=off ile atlanabilir)');process.exitCode=3}
+ }
  save('index.html',require('./board.cjs')(plan,video));console.log('OK',dest)
  } finally {await browser.close()}
 }
