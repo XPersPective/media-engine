@@ -2,7 +2,10 @@
 ## Runtime
 - Windows Node 24.7 (Node >=22.13), SQLite WAL, Chrome, FFmpeg, optional Blender and Edge TTS. `npm ci`, `npm start`, `npm run studio`, `npm test`, `npm run shortcut`.
 ## Map
-- `adapters/*/run.mjs` — runtime adapter contract
+- `adapters/*/run.mjs` — runtime adapter contract (`visual-canvas2d`, `visual-charai`, `visual-threejs`, `visual-hybrid`, `visual-blender`, `audio-*`, `analysis-ffmpeg`)
+- `engines/canvas2d/cinema.js` — shared biomechanical gait (`gaitBiped`, `gaitStones`, `gaitQuadruped`), Turkish viseme lip-sync (`visemeAt`), painterly human/wolf rigs (`drawHuman`, `drawWolf`), and post-grade (`gradeFrame`)
+- `scripts/quality-gate.mjs` — automated 7-dimension film quality gate (ground contact, rig usage, brush texture, camera motion, subject presence, light continuity, lip-sync)
+- `core/lipsync.mjs`, `core/stage.mjs` — per-line loudnorm audio mixing, silence trimming, viseme cue generation, and modular multi-shot stage runner
 - `core/catalog.mjs` — strict operation schemas and dependency checks
 - `core/engine.mjs` — shared queue, leases, files and verification
 - `core/mcp.mjs`, `core/http.mjs`, `core/cli.mjs` — external entry points (plus loopback `POST /api/shutdown`)
