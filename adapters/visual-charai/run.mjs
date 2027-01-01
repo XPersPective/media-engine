@@ -4,5 +4,9 @@ export const needs = ['chrome', 'ffprobe', 'ffmpeg']
 export const operations = { render: renderSchema }
 
 export async function execute(_op, params, ctx) {
-  return browserRender('export_char', params, ctx)
+  const hasBackdrop =
+    params.scene?.backdrop && params.scene.backdrop !== 'none'
+      ? true
+      : Boolean(params.scene?.world)
+  return browserRender(hasBackdrop ? 'char_scene' : 'export_char', params, ctx)
 }

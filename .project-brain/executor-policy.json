@@ -22,5 +22,5 @@
     "candidates": [],
     "max_handoffs": 50
   },
-  "note": "User confirmed session policy"
+  "note": "Updated session policy via CLI flags"
 }

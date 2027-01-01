@@ -1,8 +1,0 @@
-{
-  "contract": "af6552786956e204",
-  "epoch": "98f2bb67cdc99da9",
-  "independent": false,
-  "intent": "1c87bbca897f3dd2",
-  "note": "Reverify console UI against updated core runtime inputs",
-  "protocol": 1
-}
