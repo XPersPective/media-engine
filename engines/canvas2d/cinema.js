@@ -132,7 +132,8 @@
     const bounceAmp = (opts.bounce ?? 4.5) * scale * speedBlend;
     const pelvisBounce = -Math.cos(2 * (w - 0.30 * TAU)) * bounceAmp;
     const baseGround = Math.max(nearFoot.groundY, farFoot.groundY);
-    const hipHeight = legLen * 0.94 - (opts.crouch ?? 0) * legLen;
+    const standRatio = mixN(0.992, 0.945, speedBlend);
+    const hipHeight = legLen * standRatio - (opts.crouch ?? 0) * legLen;
     const hip = [worldX, baseGround - hipHeight + pelvisBounce];
 
     // Slope pitch when walking uphill/downhill
@@ -650,8 +651,8 @@
 
     const mx = 6.2, my = 10.6;
     const open = v.open || 0;
-    const wide = 1 + (v.wide || 0) * 0.36 - (v.round || 0) * 0.44;
-    const mw = 6.4 * wide;
+    const wide = 1 + (v.wide || 0) * 0.32 - (v.round || 0) * 0.42;
+    const mw = (open < 0.06 ? 6.0 : 5.2) * wide;
     ctx.save(); ctx.translate(mx, my);
     if (open < 0.06) {
       const sm = v.press > 0.5 ? 0 : smile * 2.8;
@@ -680,15 +681,15 @@
       ctx.quadraticCurveTo(0, 3.05 + sm * 0.65, mw * 0.42, 2.3 + sm * 0.55);
       ctx.stroke();
     } else {
-      const mh = 1.8 + open * 6.8;
+      const mh = 1.6 + open * 6.0;
       const mouthPath = () => {
         ctx.beginPath();
-        ctx.moveTo(-mw, -mh * 0.12);
-        ctx.quadraticCurveTo(0, -mh * 0.46, mw, -mh * 0.12);
-        ctx.quadraticCurveTo(0, mh * 0.94, -mw, -mh * 0.12);
+        ctx.moveTo(-mw, -mh * 0.10);
+        ctx.quadraticCurveTo(0, -mh * 0.44, mw, -mh * 0.10);
+        ctx.quadraticCurveTo(0, mh * 0.90, -mw, -mh * 0.10);
         ctx.closePath();
       };
-      mouthPath(); ctx.fillStyle = '#5c1f1b'; ctx.fill();
+      mouthPath(); ctx.fillStyle = '#6d2624'; ctx.fill();
       ctx.save(); mouthPath(); ctx.clip();
       ctx.fillStyle = '#f6efe2';
       ctx.fillRect(-mw * 0.85, -mh * 0.52, mw * 1.7, mh * (v.fv > 0.5 ? 0.55 : 0.34));
@@ -744,7 +745,10 @@
     const sc = gait.scale ?? 1;
     const hip = gait.hip;
     const legLen = gait.legLen ?? 84 * sc;
-    const thigh = legLen * 0.51, shin = legLen * 0.49;
+    // Account for hip offset (+5*sc) and ankle height (-9*sc) so standing legs
+    // stay naturally straight instead of forcing a permanent crouch.
+    const effLeg = Math.max(24 * sc, legLen - 13 * sc);
+    const thigh = effLeg * 0.51, shin = effLeg * 0.49;
     const breath = Math.sin(t * 2.2 + seed) * 1.6 * sc;
     const blinkCycle = (t + (seed % 7) * 0.41) % 3.7;
     const blink = blinkCycle > 3.55 ? Math.sin(((blinkCycle - 3.55) / 0.15) * PI) : 0;
@@ -1005,10 +1009,10 @@
     ctx.fill();
 
     const drawLeg = (hipPt, pawPt, col, isFront, sd) => {
-      // Natural curved canine knee / hock bend + soft rounded shoulder/thigh cap
+      // Single continuous organic canine leg silhouette (eliminates robotic knee hinge seam)
       const mid = [
-        (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -8 : 11) * f * sc,
-        (hipPt[1] + pawPt.y) * 0.5 - 2 * sc,
+        (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -7 : 10) * f * sc,
+        (hipPt[1] + pawPt.y) * 0.5 - 1 * sc,
       ];
       ctx.fillStyle = `rgba(10,14,12,${(0.36 * pawPt.contact).toFixed(3)})`;
       ctx.beginPath(); ctx.ellipse(pawPt.x, pawPt.groundY + 1, 9 * sc, 3 * sc, 0, 0, TAU); ctx.fill();
@@ -1017,15 +1021,21 @@
         scale: sc,
         alpha: 0.30,
       });
-      paintLimb(ctx, hipPt, mid, (isFront ? 10.5 : 12.0) * sc, 6.4 * sc, col, { seed: sd, lightDir, inkWidth: 0.85 });
-      paintLimb(ctx, mid, [pawPt.x, pawPt.y - 3 * sc], 5.6 * sc, 4.1 * sc, col, { seed: sd + 1, lightDir, inkWidth: 0.85 });
-      paintMass(ctx, [
-        [pawPt.x - 6 * f * sc, pawPt.y - 5.5 * sc],
-        [pawPt.x + 2 * f * sc, pawPt.y - 6.5 * sc],
-        [pawPt.x + 9 * f * sc, pawPt.y - 3.5 * sc],
-        [pawPt.x + 11 * f * sc, pawPt.y],
-        [pawPt.x - 6 * f * sc, pawPt.y],
-      ], col, { seed: sd + 2, inkWidth: 0.95, hatchAlpha: 0.10, wobAmp: 0.25, corner: 1.3 });
+      const rTop = (isFront ? 9.5 : 11.2) * sc;
+      const rMid = 5.4 * sc;
+      const rAnk = 3.8 * sc;
+      const legPts = [
+        [hipPt[0] - rTop * 0.85 * f, hipPt[1] - 3 * sc],
+        [hipPt[0] + rTop * 0.85 * f, hipPt[1] - 2 * sc],
+        [mid[0] + rMid * f, mid[1]],
+        [pawPt.x + (rAnk + 1.2 * sc) * f, pawPt.y - 5.5 * sc],
+        [pawPt.x + 10.5 * f * sc, pawPt.y - 2.5 * sc],
+        [pawPt.x + 11.0 * f * sc, pawPt.y],
+        [pawPt.x - 5.5 * f * sc, pawPt.y],
+        [pawPt.x - rAnk * f, pawPt.y - 5.5 * sc],
+        [mid[0] - rMid * f, mid[1] + 1 * sc],
+      ];
+      paintMass(ctx, legPts, col, { seed: sd, lightDir, inkWidth: 0.9, hatchAlpha: 0.14, wobAmp: 0.28, corner: 1.6 });
     };
 
     drawLeg(gait.haunch, gait.backFar, darkCoat, false, seed + 1);
@@ -1101,22 +1111,18 @@
     drawLeg(gait.haunch, gait.backNear, color, false, seed + 20);
     drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25);
 
-    // Blended haunch & shoulder fur/muscle caps (inkWidth: 0) so near legs
-    // emerge organically from the torso instead of showing a hard bolted seam
-    paintMass(ctx, [
-      [hx - 12 * f * sc, hy - 8 * sc],
-      [hx + 8 * f * sc, hy - 11 * sc],
-      [hx + 14 * f * sc, hy + 4 * sc],
-      [hx + 4 * f * sc, hy + 13 * sc],
-      [hx - 11 * f * sc, hy + 9 * sc],
-    ], color, { seed: seed + 27, lightDir, inkWidth: 0, hatchAlpha: 0.14, corner: 1.8 });
-    paintMass(ctx, [
-      [sx - 11 * f * sc, sy - 11 * sc],
-      [sx + 9 * f * sc, sy - 12 * sc],
-      [sx + 13 * f * sc, sy + 4 * sc],
-      [sx + 3 * f * sc, sy + 12 * sc],
-      [sx - 10 * f * sc, sy + 8 * sc],
-    ], color, { seed: seed + 28, lightDir, inkWidth: 0, hatchAlpha: 0.12, corner: 1.8 });
+    // Subtle dry-brush fur strokes bridging shoulder & haunch into the torso
+    // (no solid oval patch that creates a dark shading ring)
+    dryBrush(ctx, [
+      [hx - 6 * f * sc, hy - 8 * sc],
+      [hx + 2 * f * sc, hy],
+      [hx + 6 * f * sc, hy + 10 * sc],
+    ], colorMix(color, '#d8e0ea', 0.18), 7 * sc, { seed: seed + 27, alpha: 0.22, bristles: 4, spread: 0.5 });
+    dryBrush(ctx, [
+      [sx - 4 * f * sc, sy - 9 * sc],
+      [sx + 2 * f * sc, sy],
+      [sx + 5 * f * sc, sy + 9 * sc],
+    ], colorMix(color, '#d8e0ea', 0.18), 7 * sc, { seed: seed + 28, alpha: 0.22, bristles: 4, spread: 0.5 });
 
     // Sculpted Wolf Head + Organic Curved Articulated Jaw
     ctx.save();
@@ -1150,8 +1156,8 @@
       [31, -8], [41, -6], [45, -2], [42, 3], [30, 5], [14, 5], [2, 8], [-8, 9],
     ];
     paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor, hatchAlpha: 0.22, corner: 1.6 });
-    // Soft cheek ruff tuft blending skull into neck
-    paintMass(ctx, [[-17, 1], [-8, -2], [2, 3], [-4, 11], [-14, 10]], ruffColor, { seed: seed + 36, inkWidth: 0, hatchAlpha: 0.08, corner: 1.6 });
+    // Subtle blended cheek fur sweep (mid-tone so it integrates naturally into the jaw)
+    paintMass(ctx, [[-17, 1], [-8, -1], [0, 4], [-5, 10], [-14, 9]], colorMix(color, ruffColor, 0.42), { seed: seed + 36, inkWidth: 0, hatchAlpha: 0, corner: 1.6 });
     if (jawOpen > 0.10) {
       ctx.fillStyle = '#f6f0e2';
       ctx.beginPath(); ctx.moveTo(27, 4); ctx.lineTo(29, 10); ctx.lineTo(31, 4); ctx.fill();
