@@ -1,28 +1,28 @@
 # Current Architecture
 ## Runtime
-- Windows Node 24.7, SQLite WAL, Chrome, FFmpeg, optional Blender and Edge TTS. npm ci, npm start, npm test.
+- Windows Node 24.7 (Node >=22.13), SQLite WAL, Chrome, FFmpeg, optional Blender and Edge TTS. `npm ci`, `npm start`, `npm run studio`, `npm test`, `npm run shortcut`.
 ## Map
 - `adapters/*/run.mjs` — runtime adapter contract
 - `core/catalog.mjs` — strict operation schemas and dependency checks
 - `core/engine.mjs` — shared queue, leases, files and verification
-- `core/mcp.mjs`, `core/http.mjs`, `core/cli.mjs` — external entry points
+- `core/mcp.mjs`, `core/http.mjs`, `core/cli.mjs` — external entry points (plus loopback `POST /api/shutdown`)
+- `ui/` — shared Media Engine management console (`127.0.0.1:4183`)
+- `studio/` — isolated personal MCP web studio (`127.0.0.1:4184`)
+- `scripts/` — toggle open/close launchers (`launch.mjs`, `launch-hidden.vbs`) and Windows desktop shortcut installer (`install-shortcuts.mjs`, `media-engine.ico`, wired to `postinstall`)
 - `examples/jobs/` — runnable fixtures
 - `protocols/` — instructions for external agents
 ## Domains
 ### runtime
 Status: OBSERVED
 Sources: `core/**`, `adapters/**`, `engines/**`, `package.json`
-- No internal planner. Steps receive UUIDs or earlier outputs. Local job files and SQLite live in outputs/ or MEDIA_HOME. Worker leases expire after 90 s. User retries interrupted jobs explicitly.
+- No internal planner. Steps receive UUIDs or earlier outputs. Local job files and SQLite live in `outputs/` or `MEDIA_HOME`. Worker leases expire after 90 s. User retries interrupted jobs explicitly.
 ### console
 Status: OBSERVED
-Sources: `ui/**`
-- Local Turkish gallery, upload, browser microphone with explicit save, job and protocol views on loopback port 4183.
-## Known Unknowns
-- No voice clone executor. Piper awaits external binary and voice data. External client selection belongs to user. Scene output depends on externally authored geometry, instructions and analysis.
-
-
+Sources: `ui/**`, `core/http.mjs`
+- Local Turkish output-first gallery with video thumbnails, inline audio/video modal players, backdrop click-to-close, file upload, explicit-save browser microphone, job/adapter/protocol views, and in-app shutdown on loopback port 4183.
 ### studio
 Status: OBSERVED
-Sources: `studio/**`, `test/studio.test.mjs`
-- npm run studio → studio/server.mjs on 127.0.0.1:4184. User-profile launcher, per-project MCP client via studio/media.mjs and separate media directories, explicit approval. Only studio/providers.mjs invokes selected models. Browser stores keys in page memory.
-
+Sources: `studio/**`, `test/studio.test.mjs`, `scripts/**`
+- `npm run studio` or desktop shortcut launches `studio/server.mjs` on `127.0.0.1:4184` (silently via `wscript.exe` + `scripts/launch-hidden.vbs`). Per-project MCP client via `studio/media.mjs` and isolated `MEDIA_HOME`, explicit plan approval, compact chat composer with 1-click Turkish speech-to-text dictation, optimistic sent messages above pinned bottom composer, inline media previews, backdrop click-to-close dialogs, and Bearer-protected in-app shutdown. Only `studio/providers.mjs` invokes user-selected models; API keys stay in page memory only and clear on 401.
+## Known Unknowns
+- No voice clone executor. Piper awaits external binary and voice data. External client selection belongs to user. Scene output depends on externally authored geometry, instructions and analysis.

@@ -7,11 +7,23 @@ Kullanıcı kendi harici modeliyle konuşur. Model işi küçük adımlara ayır
 Node.js 22.13+ (bu çalışma alanında 24.7), FFmpeg ve ffprobe gerekir. Çizim için Chrome veya Edge, final render için Blender 5.3, çevrimiçi konuşma için edge-tts kullanılır. Eksik adaptörler katalogda görünür.
 
 ```powershell
-npm ci
+npm install
 npm start
 ```
 
-[Paneli aç](http://127.0.0.1:4183). **Dosya yükle** veya **Ses kaydet** ile kaynak ekle. Ses kaydını dinle ve **Girdilere ekle** ile kaydet. Bu, harici model için ses dosyasıdır. Konuşmanın ne anlama geldiğini harici model değerlendirir. Panel çalışmasa da CLI ve MCP araçları kullanılabilir.
+Windows kurulumunda `npm install` (veya `npm run shortcut`) masaüstüne **Medya Stüdyosu** (`4184`) ve **Media Engine Panel** (`4183`) için arka planda sessiz açılan aç/kapa kısayolları oluşturur (`MEDIA_NO_SHORTCUT=1` ile devre dışı bırakılabilir). Her iki arayüzün sağ üstündeki **Kapat** düğmesi sunucuyu ve alt süreçleri temizce sonlandırır.
+
+### Kişisel Medya Stüdyosu (İzole MCP İstemcisi)
+
+Ana çekirdekte LLM yoktur; ancak kendiniz için ayrı bir sohbet arayüzü kullanmak isterseniz `npm run studio` (veya masaüstündeki **Medya Stüdyosu** kısayolu) `127.0.0.1:4184` üzerinde kişisel stüdyoyu başlatır:
+
+- CLI Agent Pool, OpenAI, Claude, OpenCode veya OpenRouter sağlayıcılarıyla her proje için izole MCP oturumu ve ayrı medya deposu açar.
+- Harici MCP istemcileri stüdyonun projelerine, API anahtarlarına veya model sağlayıcılarına erişemez.
+- Tek tık Türkçe sesli dikte, dosya/ses kaydı ekleme, plan önizleme/onay ve görsel/ses/video oynatma içerir.
+
+### Ortak Yönetim Paneli
+
+[Paneli aç](http://127.0.0.1:4183). **Dosya yükle** veya **Ses kaydet** ile kaynak ekle; galeriden görsel, MP4 video ve WAV/WebM ses dosyalarını doğrudan oynat. Ses kaydı harici model için girdi dosyasıdır. Panel çalışmasa da CLI ve MCP araçları kullanılabilir.
 
 ```powershell
 node core/cli.mjs state
@@ -50,6 +62,7 @@ TOML kullanan istemci için [örnek](examples/media-engine.toml). MCP aracı gö
 - `POST /api/jobs` JSON planı. `GET /api/jobs/{id}`, `/plan`, `/zip` ile izle.
 - `POST /api/jobs/{id}/cancel` veya `/retry`. Tamamlanmış adımlar korunur.
 - `GET /api/assets/{id}` önizleme, `?download` indirme. Bayt aralıklarını destekler.
+- `POST /api/shutdown` yerel panel sunucusunu temizce kapatır.
 
 HTTP yalnız 127.0.0.1 üzerinde çalışır. Aynı makinedeki süreçler bu depoya erişebilir. İnternete açma. Varsayılan depo `outputs/` altındadır. Farklı projeleri ayırmak için tüm taşıyıcılara aynı `MEDIA_HOME` mutlak yolunu ver. Dosyalar otomatik silinmez. Yerel SQLite, FFmpeg ve tarayıcı işlemleri kullanıcı hesabının haklarıyla çalışır.
 
