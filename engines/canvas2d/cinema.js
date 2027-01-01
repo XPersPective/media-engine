@@ -106,13 +106,15 @@
     const cycle = opts.phase !== undefined ? opts.phase : (dist / Math.max(1, stride));
     const w = TAU * cycle;
 
-    const nearF = bipedFootAt(cycle, { stride: stride * speedBlend, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
-    const farF  = bipedFootAt(cycle + 0.5, { stride: stride * speedBlend, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
+    const nearF = bipedFootAt(cycle, { stride, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
+    const farF  = bipedFootAt(cycle + 0.5, { stride, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
 
     const restNearX = 8 * scale * facing;
     const restFarX  = -10 * scale * facing;
 
     const buildFoot = (f, restX) => {
+      // Scale stride offset smoothly via mixN ONLY; never double-scale stride inside bipedFootAt
+      // so planted stance feet stay locked to worldX during deceleration.
       const wx = worldX + mixN(restX, f.relX * facing, speedBlend);
       const gy = groundFn(wx);
       const wy = gy - f.liftY * speedBlend;
@@ -833,9 +835,9 @@
     // 3. Near leg
     drawLeg(gait.nearFoot, 4, socks, boots, seed + 15);
 
-    // 4. Flowing pleated skirt covering pelvis/thighs cleanly (follows stride!)
-    const strideSpread = (gait.nearFoot.x - gait.farFoot.x) * 0.22;
-    const skirtHemY = hip[1] + 54 * sc;
+    // 4. Flowing pleated skirt covering pelvis/thighs cleanly while exposing natural knee bend!
+    const strideSpread = (gait.nearFoot.x - gait.farFoot.x) * 0.24;
+    const skirtHemY = hip[1] + mixN(48, 40, gait.moving ?? 0) * sc;
     const skirtPts = [
       [hip[0] - 13 * sc, hip[1] - 8 * sc],
       [hip[0] + 13 * sc, hip[1] - 8 * sc],
@@ -1042,14 +1044,17 @@
       });
     }
 
-    // Soft silver chest ruff
+    // Soft silver chest ruff anchored cleanly into chest/neck/shoulder
     const ruffPts = [
-      [sx + 2 * f * sc, sy - 16 * sc],
-      [sx + 23 * f * sc, sy - 4 * sc],
-      [sx + 15 * f * sc, sy + 18 * sc],
-      [sx - 2 * f * sc, sy + 8 * sc],
+      [sx - 4 * f * sc, sy - 18 * sc],
+      [sx + 10 * f * sc, sy - 20 * sc],
+      [sx + 22 * f * sc, sy - 8 * sc],
+      [sx + 20 * f * sc, sy + 6 * sc],
+      [sx + 11 * f * sc, sy + 18 * sc],
+      [sx - 3 * f * sc, sy + 14 * sc],
+      [sx - 8 * f * sc, sy - 2 * sc],
     ];
-    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 1.0, hatchAlpha: 0.14 });
+    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0.9, hatchAlpha: 0.14 });
 
     drawLeg(gait.haunch, gait.backNear, color, false, seed + 20);
     drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25);
@@ -1060,9 +1065,9 @@
     ctx.scale(f * sc, sc);
     ctx.rotate(-0.07 + Math.sin(t * 1.8) * 0.03 + jawOpen * 0.05);
 
-    // Back ear
+    // Back ear (organic curved silhouette)
     ctx.save(); ctx.rotate(-earTwitch);
-    paintMass(ctx, [[-4, -18], [5, -45], [14, -18]], darkCoat, { seed: seed + 30, inkWidth: 1.2 });
+    paintMass(ctx, [[-6, -16], [-2, -31], [4, -44], [9, -36], [13, -24], [15, -14]], darkCoat, { seed: seed + 30, inkWidth: 1.2 });
     ctx.restore();
 
     // Organic tapered lower jaw (curved chin, NOT a blocky gray box!)
@@ -1077,7 +1082,7 @@
       ctx.fillStyle = '#f6efe0';
       ctx.beginPath(); ctx.moveTo(24, -1); ctx.lineTo(26, -6.5); ctx.lineTo(28, -1); ctx.fill();
     }
-    paintMass(ctx, [[-4, -1], [34, -1], [28, 7], [8, 9], [-6, 5]], '#78828e', { seed: seed + 32, inkWidth: 1.2, wobAmp: 0.25 });
+    paintMass(ctx, [[-6, -1], [14, -2], [33, -1], [31, 4], [21, 8], [7, 9], [-5, 6]], '#78828e', { seed: seed + 32, inkWidth: 1.2, wobAmp: 0.25 });
     ctx.restore();
 
     // Sculpted upper skull & tapered snout
@@ -1096,10 +1101,10 @@
     ctx.fillStyle = 'rgba(255,255,255,0.45)';
     ctx.beginPath(); ctx.arc(42, -3.1, 1.2, 0, TAU); ctx.fill();
 
-    // Front ear
+    // Front ear (organic curved silhouette + soft inner tuft)
     ctx.save(); ctx.rotate(earTwitch);
-    paintMass(ctx, [[-14, -14], [-8, -46], [5, -17]], color, { seed: seed + 38, lightDir, inkWidth: 1.3 });
-    paintMass(ctx, [[-10, -18], [-7, -36], [0, -19]], '#6e6a6e', { seed: seed + 39, inkWidth: 0 });
+    paintMass(ctx, [[-15, -12], [-13, -29], [-8, -45], [-2, -35], [4, -23], [6, -14]], color, { seed: seed + 38, lightDir, inkWidth: 1.3 });
+    paintMass(ctx, [[-10, -18], [-8, -32], [-5, -35], [-1, -24], [0, -18]], '#6e6a6e', { seed: seed + 39, inkWidth: 0 });
     ctx.restore();
 
     // Glowing amber eye + brow
