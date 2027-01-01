@@ -11,7 +11,11 @@
     "mcp": "node core/mcp.mjs",
     "test": "node --test",
     "media": "node core/cli.mjs",
-    "studio": "node studio/server.mjs"
+    "studio": "node studio/server.mjs",
+    "launch:studio": "node scripts/launch.mjs studio",
+    "launch:console": "node scripts/launch.mjs console",
+    "shortcut": "node scripts/install-shortcuts.mjs",
+    "postinstall": "node scripts/install-shortcuts.mjs"
   },
   "engines": {
     "node": ">=22.13"
