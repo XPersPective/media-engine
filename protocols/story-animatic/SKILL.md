@@ -7,10 +7,17 @@ description: "Bir fikir, edebî pasaj, tarihî olay veya senaryodan özgün kara
 
 Bir paragraf yeter. Kullanıcıdan çekim listesi isteme. Önce izlenebilir bir sahne üret. Filmin başarısını seyircinin ne gördüğü, ne hissettiği ve bunu hangi anda anladığı üzerinden değerlendir. Kullanıcı yalnızca plan veya inceleme istediğinde teslimi buna göre sınırla.
 
-## Yeni (v2.1) — stüdyo devir kalitesi ve konuşmalı sahne
+## Yeni (v2.2) — el çizimi fırça kalitesi, gerçek zemin teması, paralaks ve edebî sinema
 
-- **Diyalog ve ses:** Replik varsa [sinematik diyalog ve dudak senkronu rehberini](references/cinematic-dialogue.md) uygula. Ücretsiz `edge-tts` + FFmpeg miks (`-14 LUFS`) ve ses zarfından (RMS) gerçek 2D ağız hareketi kullan. `plan.dialogue` dizisi otomatik `subtitles.srt` üretir.
-- **Işık ve model devri:** Her planda isteğe bağlı `lighting` (`key`, `fill`, `rim`, `shadowDir`, `colorTemp`) alanını doldur. `export.cjs` her plan için `contact.png` (3'lü `IN|HERO|OUT` şeridi), ayrıştırılmış `image.txt` ve `motion.txt` komutları ve `--audio=` verildiyse sesli `guide.mp4` / `film.mp4` üretir.
+- **Gerçek el çizimi fırça ve cel dili (`core.js`, `studio.js`, `cels.js`):**
+  - `core.js`, `studio.js` ve `cels.js` dosyasını HTML'ye gömüp kullanmadan bırakma. Organik formlar için `blob`, `warp`, `plant`; el çizimi değişken basınçlı konturlar için `wob(..., { pressure })`, `makeStroke`/`drawStroke` ve `compileCel`/`drawCel` (`material: 'ink' | 'pencil'`); gölge taraması için `hatch` ve `surface` kullan.
+  - **Yasak:** Çam ağacı için düz üçgen, yüz için boş daire klip-art, her yerde aynı kalınlıkta mekanik vektör çizgisi, tek düz arka plan resmi üzerinde salt `ctx.scale()` ile "kamera hareketi" taklidi.
+- **Çok katmanlı paralaks derinliği:** Gökyüzü/sis (`0.1x`), uzak sırtlar/ağaçlar (`0.35x`), orta plan orman/dekor (`0.7x`), zemin/patika/karakterler (`1.0x`) ve bulanık ön plan dalları/nesneleri (`1.45x`) ayrı katmanlarda kaydır.
+- **Dünya koordinatına kilitli zemin teması ve 2-kemik IK (`solveLimb`):** Yürüyen karakter havada süzülmez ve taşların üstünden kaymaz. Her adımın basan ayağını kesin `groundY(worldX)` veya basamak taşı koordinatına kilitle; kalça ilerlerken savrulan ayağı parabolik `arc()` ile bir sonraki taşa indir. Basan ayağın tam altında koyu dar **temas gölgesi**, ışık yönünün tersine **düşen gölge** ve gövdede **biçim gölgesi** kur.
+- **Edebî anlatım (anlatma, göster):** Görüntüde zaten belli olan eylemi gereksiz "Anlatıcı" dış sesiyle tekrar etme. Sessizlik, rüzgâr/adım/kuş sesi, bakış, duruş ve kısa vurucu diyalogla hikâye kur.
+- **Motor seçimi kuralı:** Özgün hikâyeler, masallar, hayvan karakterler, özel mekânlar (orman, kulübe, köy) ve el çizimi 2B estetik için **her zaman `visual-canvas2d` (`core.js` + `studio.js` + `cels.js` + `export.cjs`)** kullan. `visual-threejs` / `visual-blender` / `visual-charai` mevcut hâliyle sokak-yağmur sahnesi ve hazır insan karakterleri (`CharPainted`) içindir; özel 3B masal dünyası veya hayvan üretemez.
+- **Diyalog ve ses:** Replik varsa [sinematik diyalog ve dudak senkronu rehberini](references/cinematic-dialogue.md) uygula. Ücretsiz `edge-tts` + FFmpeg miks (`-14 LUFS`) ve ses zarfından (RMS) gerçek 2D ağız hareketi kullan. Replik aralıkları asla çakışmasın ve her replik kendi plan sınırına otursun. `plan.dialogue` dizisi otomatik `subtitles.srt` üretir.
+- **Işık ve model devri:** Her planda isteğe bağlı `lighting` (`key`, `fill`, `rim`, `shadowDir`, `colorTemp`) alanını doldur. `export.cjs` her plan için `contact.png` (3'lü `IN|HERO|OUT` şeridi), ayrıştırılmış `image.txt` ve `motion.txt` komutları ve `--audio=` verildiyse sesli `guide.mp4` / `film.mp4` üretir. Her planın `contact.png` görselini teslimden önce gözle denetle.
 
 ## Karar sırası
 

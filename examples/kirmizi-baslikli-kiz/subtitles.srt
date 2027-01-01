@@ -1,15 +1,11 @@
 1
-00:00:00,417 --> 00:00:05,292
-Anlatıcı: Kırmızı Başlıklı Kız, güneşli orman yolundan anneannesine gidiyordu.
+00:00:07,500 --> 00:00:11,417
+Kurt: Patikadan sapıp şu gelinciklere baksana, küçük kız...
 
 2
-00:00:07,500 --> 00:00:11,792
-Kurt: Nereye küçük kız? Şu çiçeklere baksana.
+00:00:11,750 --> 00:00:15,875
+Kırmızı Başlıklı Kız: Yolum belli. Anneannem beni bekliyor.
 
 3
-00:00:11,667 --> 00:00:15,333
-Kırmızı Başlıklı Kız: Anneanneme gidiyorum, yoldan hiç ayrılmayacağım!
-
-4
-00:00:15,458 --> 00:00:19,875
-Anlatıcı: Kurt gölgede kaldı; kız ise güvenle sıcak kulübeye ulaştı.
+00:00:17,833 --> 00:00:20,333
+Anneanne: Hoş geldin yavrum.

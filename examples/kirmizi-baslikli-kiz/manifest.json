@@ -1,11 +1,11 @@
 {
   "version": 2.1,
-  "title": "Kırmızı Başlıklı Kız · Orman Yolu",
-  "source": "Geleneksel masaldan 20 saniyelik Türkçe sinematik 2B uyarlama",
-  "intent": "Başta orman yolunu güneşli bir gezinti sanan Kırmızı Başlıklı Kız, gölgedeki kurtla karşılaşınca kararlı biçimde yolundan sapmaz ve sıcak şafak/alacakaranlık ışığında anneannesinin kulübesine güvenle ulaşır.",
-  "axis": "Kız soldan sağa doğru ilerler; kurt sağdaki gölgeden çıkıp sola bakar.",
-  "style": "Hand-drawn European storybook watercolor and ink 2D animation, warm volumetric sunbeams, subtle paper grain, expressive inked silhouettes.",
-  "avoid": "No 3D CGI plastic sheen, no text clutter, no anatomical distortion.",
+  "title": "Kırmızı Başlıklı Kız · Orman Patikası (v2.2 El Çizimi)",
+  "source": "Geleneksel masaldan 20.5 saniyelik edebî, çok katmanlı paralaks ve el çizimi 2B sinematik animatik",
+  "intent": "Sessiz orman atmosferinde başlayan yolculuk, gölgeden çıkan kurdun kurnaz davetine karşı kızın sükûnetle yolundan sapmaması ve alacakaranlıkta taş basamaklardan sıcak kulübeye ulaşmasıyla tamamlanır.",
+  "axis": "Kız soldan sağa ilerler; kurt sağdaki gölgeden çıkarak sola bakar.",
+  "style": "Hand-drawn European storybook watercolor and ink 2D animation using core.js wob/hatch/blob/plant, studio.js solveLimb/drawStroke, and cels.js drawCel; 4-plane parallax forest; 2.35:1 cinematic framing.",
+  "avoid": "No geometric triangle pines, no floating feet, no redundant narration, no plastic 3D look.",
   "width": 1280,
   "height": 640,
   "fps": 24,
@@ -13,39 +13,30 @@
   "dialogue": [
     {
       "id": "L1",
-      "speaker": "Anlatıcı",
-      "text": "Kırmızı Başlıklı Kız, güneşli orman yolundan anneannesine gidiyordu.",
-      "start": 10,
-      "end": 127,
-      "startSec": 0.4,
-      "endSec": 5.272
+      "speaker": "Kurt",
+      "text": "Patikadan sapıp şu gelinciklere baksana, küçük kız...",
+      "start": 180,
+      "end": 274,
+      "startSec": 7.5,
+      "endSec": 11.436
     },
     {
       "id": "L2",
-      "speaker": "Kurt",
-      "text": "Nereye küçük kız? Şu çiçeklere baksana.",
-      "start": 180,
-      "end": 283,
-      "startSec": 7.5,
-      "endSec": 11.796
+      "speaker": "Kırmızı Başlıklı Kız",
+      "text": "Yolum belli. Anneannem beni bekliyor.",
+      "start": 282,
+      "end": 381,
+      "startSec": 11.75,
+      "endSec": 15.878
     },
     {
       "id": "L3",
-      "speaker": "Kırmızı Başlıklı Kız",
-      "text": "Anneanneme gidiyorum, yoldan hiç ayrılmayacağım!",
-      "start": 280,
-      "end": 368,
-      "startSec": 11.65,
-      "endSec": 15.322
-    },
-    {
-      "id": "L4",
-      "speaker": "Anlatıcı",
-      "text": "Kurt gölgede kaldı; kız ise güvenle sıcak kulübeye ulaştı.",
-      "start": 371,
-      "end": 477,
-      "startSec": 15.45,
-      "endSec": 19.89
+      "speaker": "Anneanne",
+      "text": "Hoş geldin yavrum.",
+      "start": 428,
+      "end": 488,
+      "startSec": 17.85,
+      "endSec": 20.35
     }
   ],
   "refs": [
@@ -53,58 +44,58 @@
       "id": "kirmizi-kiz",
       "title": "Kırmızı Başlıklı Kız",
       "role": "identity",
-      "prompt": "Young girl in crimson hooded cape with gold clasp, chestnut braids, hazel eyes, wicker basket with bread and checkered cloth."
+      "prompt": "Storybook girl with natural proportions, pleated crimson hooded cloak with brass clasp and ink hatching, chestnut braid, 3/4 expressive profile, laced leather boots, wicker basket with warm bread."
     },
     {
       "id": "kurt",
       "title": "Orman Kurdu",
       "role": "identity",
-      "prompt": "Lean charcoal timber wolf with silver chest ruff, pointed ears, glowing amber eyes."
+      "prompt": "Lean charcoal timber wolf with ink-hatched coat, silver ruff, graphite cel fur tufts, glowing amber eyes, articulated speaking jaw."
     },
     {
       "id": "orman",
-      "title": "Güneşli Orman Yolu",
+      "title": "Çok Katmanlı Orman Patikası",
       "role": "setting",
-      "prompt": "Sun-dappled pine forest path with wildflowers, volumetric sunbeams, layered emerald hills."
+      "prompt": "4-plane parallax watercolor pine and oak forest, gnarled mossy trunks, organic crown blobs, botanical poppies, warm volumetric sunbeams."
     },
     {
       "id": "kulube",
-      "title": "Anneannenin Kulübesi",
+      "title": "Alacakaranlık Taş Kulübesi",
       "role": "setting",
-      "prompt": "Cozy stone cottage at twilight with glowing mullioned windows, open lantern-lit door, curling chimney smoke."
+      "prompt": "Hand-laid twilight stone cottage with glowing mullioned window, open lantern doorway, curling chimney smoke, five perspective stepping stones."
     }
   ],
   "shots": [
     {
       "id": "P01",
       "start": 0,
-      "hero": 60,
-      "end": 120,
-      "title": "Güneşli Orman Yolu",
-      "intent": "Neşeli yolculuk ve mekan kurulumu.",
-      "light": "Sol üstten sıcak sabah güneş hüzmeleri ve altın kenar ışığı.",
+      "hero": 54,
+      "end": 108,
+      "title": "Sessiz Orman Patikası",
+      "intent": "Gereksiz anlatıcı olmadan edebî sabah atmosferini ve yolculuğu kurmak.",
+      "light": "Sol üstten hacimsel sabah güneşi, dört derinlik katmanında sis perspektifi.",
       "lighting": {
-        "key": "Warm morning sun upper-left",
-        "fill": "Soft emerald forest bounce",
-        "rim": "Golden crown rim on hood",
+        "key": "Warm morning sunbeams upper-left",
+        "fill": "Soft moss-green canopy bounce",
+        "rim": "Golden dry-brush hood edge",
         "shadowDir": "Down-right",
-        "colorTemp": "4800K warm"
+        "colorTemp": "4700K warm"
       },
       "camera": {
         "scale": "Wide",
         "angle": "Eye-level",
-        "move": "Slow push-in and pan right",
+        "move": "4-plane parallax tracking right",
         "focus": "Kırmızı Başlıklı Kız",
-        "lensMm": 32
+        "lensMm": 28
       },
-      "image": "Red Riding Hood walking right along a sunlit forest trail with wicker basket and wildflowers.",
-      "motion": "Gentle walking cycle, swaying crimson cloak, floating golden pollen motes, slow camera tracking right.",
+      "image": "Red Riding Hood walks right along a winding hand-painted forest earth path with 4-plane parallax oak and pine silhouettes.",
+      "motion": "2-bone IK footsteps locked to earth path with contact shadows, billowing crimson cloak, sweeping blurred foreground branches.",
       "continuity": "Kız soldan sağa yürür, sepet sağ kolunda.",
       "refs": [
         "kirmizi-kiz",
         "orman"
       ],
-      "duration": 5,
+      "duration": 4.5,
       "files": {
         "first": "P01/in.png",
         "hero": "P01/hero.png",
@@ -113,50 +104,39 @@
         "motion": "P01/motion.txt",
         "contact": "P01/contact.png",
         "clip": "P01/guide.mp4"
-      },
-      "dialogue": [
-        {
-          "id": "L1",
-          "speaker": "Anlatıcı",
-          "text": "Kırmızı Başlıklı Kız, güneşli orman yolundan anneannesine gidiyordu.",
-          "start": 10,
-          "end": 127,
-          "startSec": 0.4,
-          "endSec": 5.272
-        }
-      ]
+      }
     },
     {
       "id": "P02",
-      "start": 120,
-      "hero": 156,
+      "start": 108,
+      "hero": 148,
       "end": 180,
       "title": "Gölgedeki Karşılaşma",
-      "intent": "Kurdu orman gölgesinden ortaya çıkarmak.",
-      "light": "Solda sıcak gün ışığı, sağda serin çam gölgesi kontrastı.",
+      "intent": "Kuş seslerinin kesilmesiyle kurdun gölgeden çıkışını gerilimle göstermek.",
+      "light": "Solda ılık orman ışığı, sağda serin gölge ve kehribar göz parıltısı.",
       "lighting": {
-        "key": "Filtered dappled light on girl",
-        "fill": "Cool forest shadow on wolf",
+        "key": "Filtered forest sun on girl",
+        "fill": "Deep mossy trunk shadow on wolf",
         "rim": "Subtle amber eye glow",
         "shadowDir": "Left-to-right",
-        "colorTemp": "5200K mixed"
+        "colorTemp": "5400K mixed"
       },
       "camera": {
         "scale": "Medium Two-Shot",
         "angle": "Eye-level",
         "move": "Slow push-in",
-        "focus": "Kız ve kurt",
+        "focus": "Kız ve meşe gövdesinden çıkan kurt",
         "lensMm": 50
       },
-      "image": "Red Riding Hood pauses on left as the timber wolf leans out from behind a pine trunk on right.",
-      "motion": "Wolf leans subtly forward from tree shadow, ears twitching; girl freezes and watches attentively.",
-      "continuity": "180 derece ekseni korunur: kız solda sağa, kurt sağda sola bakar.",
+      "image": "Red Riding Hood stops with boots planted on earth as the charcoal wolf emerges behind a mossy oak trunk.",
+      "motion": "Wolf steps out cautiously; girl steadies her stance and turns her gaze right.",
+      "continuity": "180° ekseni korunur: kız solda sağa, kurt sağda sola bakar.",
       "refs": [
         "kirmizi-kiz",
         "kurt",
         "orman"
       ],
-      "duration": 2.5,
+      "duration": 3,
       "files": {
         "first": "P02/in.png",
         "hero": "P02/hero.png",
@@ -165,31 +145,20 @@
         "motion": "P02/motion.txt",
         "contact": "P02/contact.png",
         "clip": "P02/guide.mp4"
-      },
-      "dialogue": [
-        {
-          "id": "L1",
-          "speaker": "Anlatıcı",
-          "text": "Kırmızı Başlıklı Kız, güneşli orman yolundan anneannesine gidiyordu.",
-          "start": 10,
-          "end": 127,
-          "startSec": 0.4,
-          "endSec": 5.272
-        }
-      ]
+      }
     },
     {
       "id": "P03",
       "start": 180,
       "hero": 228,
       "end": 276,
-      "title": "Kurdun Sorusu",
-      "intent": "Kurdun kurnaz teklifini yakın planda hissettirmek.",
-      "light": "Serin orman gölgesinde parlayan kehribar gözler.",
+      "title": "Kurdun Daveti",
+      "intent": "Kurdun yumuşak ama tehlikeli ikna çabasını yakın planda hissettirmek.",
+      "light": "Serin orman gölgesinde parlayan kehribar gözler ve burun kenar ışığı.",
       "lighting": {
-        "key": "Soft cool canopy fill",
+        "key": "Cool forest canopy fill",
         "fill": "Deep pine shadow",
-        "rim": "Faint pale rim along snout",
+        "rim": "Pale snout rim light",
         "shadowDir": "Back-right",
         "colorTemp": "6200K cool"
       },
@@ -200,8 +169,8 @@
         "focus": "Kurdun yüzü ve çenesi",
         "lensMm": 75
       },
-      "image": "Close-up of the sly timber wolf leaning forward through blurred foreground ferns.",
-      "motion": "Wolf jaw animates with RMS lip-sync as he speaks; subtle breathing and sly ear angle.",
+      "image": "Intimate close-up of the timber wolf speaking through defocused foreground fern fronds.",
+      "motion": "Articulated jaw synced to 24fps RMS speech, sly ear twitch, subtle chest breathing.",
       "continuity": "Kurt sola, kıza doğru konuşur.",
       "refs": [
         "kurt",
@@ -219,13 +188,13 @@
       },
       "dialogue": [
         {
-          "id": "L2",
+          "id": "L1",
           "speaker": "Kurt",
-          "text": "Nereye küçük kız? Şu çiçeklere baksana.",
+          "text": "Patikadan sapıp şu gelinciklere baksana, küçük kız...",
           "start": 180,
-          "end": 283,
+          "end": 274,
           "startSec": 7.5,
-          "endSec": 11.796
+          "endSec": 11.436
         }
       ]
     },
@@ -234,25 +203,25 @@
       "start": 276,
       "hero": 320,
       "end": 366,
-      "title": "Kararlı Yanıt",
-      "intent": "Kızın uyanıklığını ve kararlılığını göstermek.",
-      "light": "Sıcak arka ışıkla kırmızı pelerin kenarında altın hale.",
+      "title": "Sakin Kararlılık",
+      "intent": "Kızın sükûnetini ve net kararını 3/4 yakın planda göstermek.",
+      "light": "Kırmızı başlığın kenarında sıcak altın ışık ve yumuşak orman bokehi.",
       "lighting": {
         "key": "Warm front-left sun",
-        "fill": "Soft green bounce",
-        "rim": "Bright golden hood rim",
+        "fill": "Soft emerald bounce",
+        "rim": "Golden dry-brush hood rim",
         "shadowDir": "Soft right",
-        "colorTemp": "4600K warm"
+        "colorTemp": "4500K warm"
       },
       "camera": {
         "scale": "Reverse Close-Up",
         "angle": "Eye-level",
         "move": "Gentle push-in",
-        "focus": "Kızın yüzü",
+        "focus": "Kızın 3/4 yüz ifadesi",
         "lensMm": 65
       },
-      "image": "Close-up of Red Riding Hood answering firmly in warm sunlit forest bokeh.",
-      "motion": "Natural blinking, confident slight head tilt, 4-viseme RMS lip-sync dialogue.",
+      "image": "Reverse 3/4 close-up of Red Riding Hood replying calmly in golden sunlit bokeh.",
+      "motion": "Natural blink, steady gaze, 4-viseme RMS lip-sync mouth.",
       "continuity": "Kız sağa, kurda doğru bakar.",
       "refs": [
         "kirmizi-kiz",
@@ -271,35 +240,26 @@
       "dialogue": [
         {
           "id": "L2",
-          "speaker": "Kurt",
-          "text": "Nereye küçük kız? Şu çiçeklere baksana.",
-          "start": 180,
-          "end": 283,
-          "startSec": 7.5,
-          "endSec": 11.796
-        },
-        {
-          "id": "L3",
           "speaker": "Kırmızı Başlıklı Kız",
-          "text": "Anneanneme gidiyorum, yoldan hiç ayrılmayacağım!",
-          "start": 280,
-          "end": 368,
-          "startSec": 11.65,
-          "endSec": 15.322
+          "text": "Yolum belli. Anneannem beni bekliyor.",
+          "start": 282,
+          "end": 381,
+          "startSec": 11.75,
+          "endSec": 15.878
         }
       ]
     },
     {
       "id": "P05",
       "start": 366,
-      "hero": 396,
-      "end": 426,
-      "title": "Yoldan Sapmadan",
-      "intent": "Kızın kurdu geride bırakıp kararlılıkla ilerlemesi.",
-      "light": "Ön planda parlak patika, arka planda koyulaşan çam gölgesi.",
+      "hero": 392,
+      "end": 420,
+      "title": "Patikadan Ayrılmadan",
+      "intent": "Kızın gölgeyi geride bırakarak yoluna devam edişini göstermek.",
+      "light": "Ön planda sıcak patika, arkada koyulaşan çam gölgesi.",
       "lighting": {
-        "key": "Bright afternoon sun ahead",
-        "fill": "Deep shadow behind wolf",
+        "key": "Bright afternoon light ahead",
+        "fill": "Cool shadow behind wolf",
         "rim": "Warm cloak edge",
         "shadowDir": "Left-rear",
         "colorTemp": "4400K golden"
@@ -307,19 +267,19 @@
       "camera": {
         "scale": "Medium-Wide",
         "angle": "Eye-level",
-        "move": "Tracking right",
+        "move": "Parallax tracking right",
         "focus": "İlerleyen kız",
-        "lensMm": 40
+        "lensMm": 35
       },
-      "image": "Red Riding Hood walks briskly rightward along the sunlit path while the wolf fades into dark pines behind.",
-      "motion": "Brisk confident stride right; wolf shrinks and retreats into forest gloom.",
-      "continuity": "Soldan sağa akış sürer.",
+      "image": "Red Riding Hood strides briskly right along the sunlit earth path while the wolf recedes into shadowy pines.",
+      "motion": "Brisk IK stride locked to earth path, billowing cloak, foreground branch parallax.",
+      "continuity": "Soldan sağa eksen sürer.",
       "refs": [
         "kirmizi-kiz",
         "kurt",
         "orman"
       ],
-      "duration": 2.5,
+      "duration": 2.25,
       "files": {
         "first": "P05/in.png",
         "hero": "P05/hero.png",
@@ -331,55 +291,46 @@
       },
       "dialogue": [
         {
-          "id": "L3",
+          "id": "L2",
           "speaker": "Kırmızı Başlıklı Kız",
-          "text": "Anneanneme gidiyorum, yoldan hiç ayrılmayacağım!",
-          "start": 280,
-          "end": 368,
-          "startSec": 11.65,
-          "endSec": 15.322
-        },
-        {
-          "id": "L4",
-          "speaker": "Anlatıcı",
-          "text": "Kurt gölgede kaldı; kız ise güvenle sıcak kulübeye ulaştı.",
-          "start": 371,
-          "end": 477,
-          "startSec": 15.45,
-          "endSec": 19.89
+          "text": "Yolum belli. Anneannem beni bekliyor.",
+          "start": 282,
+          "end": 381,
+          "startSec": 11.75,
+          "endSec": 15.878
         }
       ]
     },
     {
       "id": "P06",
-      "start": 426,
-      "hero": 462,
+      "start": 420,
+      "hero": 468,
       "end": 492,
-      "title": "Sıcak Kulübeye Kavuşma",
-      "intent": "Güvenli ve sıcak final duygusunu vermek.",
-      "light": "Alacakaranlık gökyüzüne karşı açık kapı ve pencerelerden taşan altın fener ışığı.",
+      "title": "Taş Basamaklar ve Sıcak Kulübe",
+      "intent": "Kızın her adımı taş basamakların üstüne sağlam basarak sıcak yuvaya kavuşması.",
+      "light": "Alacakaranlık gökyüzüne karşı kapı ve pencerelerden taşan altın fener ışığı.",
       "lighting": {
-        "key": "Golden cottage doorway spill",
+        "key": "Golden lantern doorway spill",
         "fill": "Indigo twilight sky",
-        "rim": "Warm lantern glow on girl",
+        "rim": "Warm door glow on girl right edge",
         "shadowDir": "Away from door",
-        "colorTemp": "3400K lantern"
+        "colorTemp": "3300K lantern"
       },
       "camera": {
         "scale": "Wide Payoff",
         "angle": "Eye-level",
-        "move": "Gentle pull-back settle",
-        "focus": "Kulübe kapısı ve kız",
-        "lensMm": 35
+        "move": "Gentle settle pull-back",
+        "focus": "Taş basamaklar ve kulübe kapısı",
+        "lensMm": 32
       },
-      "image": "Red Riding Hood arrives at Grandma stone cottage at twilight with glowing windows and curling chimney smoke.",
-      "motion": "Curling chimney smoke, glowing fireflies, girl reaches doorstep and waves warmly before soft fade out.",
-      "continuity": "Kız sağdaki aydınlık kapıya ulaşır.",
+      "image": "Red Riding Hood steps directly across five hand-laid twilight stepping stones into the glowing open doorway where Grandma welcomes her.",
+      "motion": "Exact stone-to-stone IK foot locks with contact shadows, curling chimney smoke, fireflies, warm wave.",
+      "continuity": "Kız sağdaki aydınlık kulübe kapısına ulaşır.",
       "refs": [
         "kirmizi-kiz",
         "kulube"
       ],
-      "duration": 2.75,
+      "duration": 3,
       "files": {
         "first": "P06/in.png",
         "hero": "P06/hero.png",
@@ -391,13 +342,13 @@
       },
       "dialogue": [
         {
-          "id": "L4",
-          "speaker": "Anlatıcı",
-          "text": "Kurt gölgede kaldı; kız ise güvenle sıcak kulübeye ulaştı.",
-          "start": 371,
-          "end": 477,
-          "startSec": 15.45,
-          "endSec": 19.89
+          "id": "L3",
+          "speaker": "Anneanne",
+          "text": "Hoş geldin yavrum.",
+          "start": 428,
+          "end": 488,
+          "startSec": 17.85,
+          "endSec": 20.35
         }
       ]
     }
