@@ -451,20 +451,25 @@
   function paintLimb(ctx, a, b, r0, r1, fillColor, opts = {}) {
     const dx = b[0] - a[0], dy = b[1] - a[1];
     const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len;
+    const ux = dx / len, uy = dy / len;
+    const nx = -uy, ny = ux;
     const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
-    const rm = (r0 + r1) * 0.52;
+    const rm = (r0 + r1) * 0.54;
     const pts = [
+      [a[0] - ux * r0 * 0.42, a[1] - uy * r0 * 0.42],
+      [a[0] - ux * r0 * 0.22 + nx * r0 * 0.86, a[1] - uy * r0 * 0.22 + ny * r0 * 0.86],
       [a[0] + nx * r0, a[1] + ny * r0],
       [mx + nx * rm, my + ny * rm],
       [b[0] + nx * r1, b[1] + ny * r1],
-      [b[0] + (dx / len) * r1 * 0.55, b[1] + (dy / len) * r1 * 0.55],
+      [b[0] + ux * r1 * 0.42 + nx * r1 * 0.72, b[1] + uy * r1 * 0.42 + ny * r1 * 0.72],
+      [b[0] + ux * r1 * 0.62, b[1] + uy * r1 * 0.62],
+      [b[0] + ux * r1 * 0.42 - nx * r1 * 0.72, b[1] + uy * r1 * 0.42 - ny * r1 * 0.72],
       [b[0] - nx * r1, b[1] - ny * r1],
       [mx - nx * rm, my - ny * rm],
       [a[0] - nx * r0, a[1] - ny * r0],
-      [a[0] - (dx / len) * r0 * 0.55, a[1] - (dy / len) * r0 * 0.55],
+      [a[0] - ux * r0 * 0.22 - nx * r0 * 0.86, a[1] - uy * r0 * 0.22 - ny * r0 * 0.86],
     ];
-    paintMass(ctx, pts, fillColor, { inkWidth: 1.25, hatchAlpha: 0.14, wobAmp: 0.35, ...opts });
+    paintMass(ctx, pts, fillColor, { inkWidth: 1.15, hatchAlpha: 0.14, wobAmp: 0.30, corner: 1.4, ...opts });
   }
 
   /**
@@ -972,9 +977,9 @@
     ctx.fill();
 
     const drawLeg = (hipPt, pawPt, col, isFront, sd) => {
-      // Natural canine hock/knee bend
+      // Natural curved canine knee / hock bend + soft rounded shoulder/thigh cap
       const mid = [
-        (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -7 : 10) * f * sc,
+        (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -8 : 11) * f * sc,
         (hipPt[1] + pawPt.y) * 0.5 - 2 * sc,
       ];
       ctx.fillStyle = `rgba(10,14,12,${(0.36 * pawPt.contact).toFixed(3)})`;
@@ -984,14 +989,15 @@
         scale: sc,
         alpha: 0.30,
       });
-      paintLimb(ctx, hipPt, mid, 9.5 * sc, 6.0 * sc, col, { seed: sd, lightDir });
-      paintLimb(ctx, mid, [pawPt.x, pawPt.y - 3 * sc], 5.6 * sc, 4.0 * sc, col, { seed: sd + 1, lightDir });
+      paintLimb(ctx, hipPt, mid, (isFront ? 10.5 : 12.0) * sc, 6.4 * sc, col, { seed: sd, lightDir, inkWidth: 0.85 });
+      paintLimb(ctx, mid, [pawPt.x, pawPt.y - 3 * sc], 5.6 * sc, 4.1 * sc, col, { seed: sd + 1, lightDir, inkWidth: 0.85 });
       paintMass(ctx, [
-        [pawPt.x - 5 * f * sc, pawPt.y - 5 * sc],
-        [pawPt.x + 8 * f * sc, pawPt.y - 4 * sc],
-        [pawPt.x + 10 * f * sc, pawPt.y],
+        [pawPt.x - 6 * f * sc, pawPt.y - 5.5 * sc],
+        [pawPt.x + 2 * f * sc, pawPt.y - 6.5 * sc],
+        [pawPt.x + 9 * f * sc, pawPt.y - 3.5 * sc],
+        [pawPt.x + 11 * f * sc, pawPt.y],
         [pawPt.x - 6 * f * sc, pawPt.y],
-      ], col, { seed: sd + 2, inkWidth: 1.1, hatchAlpha: 0.10, wobAmp: 0.25 });
+      ], col, { seed: sd + 2, inkWidth: 0.95, hatchAlpha: 0.10, wobAmp: 0.25, corner: 1.3 });
     };
 
     drawLeg(gait.haunch, gait.backFar, darkCoat, false, seed + 1);
