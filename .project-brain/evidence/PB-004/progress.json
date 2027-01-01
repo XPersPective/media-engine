@@ -1,11 +1,11 @@
 {
   "protocol": 1,
-  "next": "Root cause fixed at system level (prompt injection, alpha composition, export contract, quality gate). Next: render Round-3 Canvas 2D film via CLI Agent Pool, then blind critic scoring.",
-  "failing": "Round-2 canvas2d render died at P03 (no film.mp4) and out/film.html shipped with broken relative engine paths.",
-  "dirty": "adapters/visual-canvas2d, core/lipsync.mjs, engines/canvas2d/cinema.js, protocols/story-animatic, scripts/quality-gate.mjs, studio/media.mjs",
+  "next": "Round-3 Canvas 2D cut 2 gate PASS 10/10; commit c011095 + tag exp-v3 pushed to origin/exp/cinematic-quality. Next: collect blind critic reports, apply defects, Round-4 (wolf rig still polygonal at close range, far pines read as stacked discs, P06 stones flat).",
+  "failing": "Waiting on independent blind critic reports (critic-a1 on cut 1, critic-c1 on cut 2) and the charai/threejs/hybrid adapter worker report.",
+  "dirty": "adapters/visual-charai/char-painted.js",
   "strategy": "",
-  "attempt": "416f57ace8e5f05b",
+  "attempt": "de3bfec0c0ed4e79",
   "repeats": 1,
-  "contract": "b783fcf05bbc61f9",
+  "contract": "08b01622ae7ace57",
   "usage": {}
 }

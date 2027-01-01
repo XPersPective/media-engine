@@ -267,17 +267,18 @@
   /** Painterly tree crown: three value layers of irregular masses + brush light. */
   function paintedCrown(c, x, y, rx, ry, tones, seed, light) {
     const R = rng(seed);
-    for (let i = 0; i < 5; i++) {
-      const pts = blob(x + (R() - 0.5) * rx * 0.9, y + (R() - 0.4) * ry * 0.7,
-        rx * (0.42 + R() * 0.26), ry * (0.40 + R() * 0.24), seed + i * 7, { amp: 0.20, n: 20 });
-      Cinema.paint.mass(c, pts, tones[0], { seed: seed + i * 7, inkWidth: 0, hatchAlpha: 0.16, hatchGap: 8 });
+    const deep = mixHex(tones[0], '#000000', 0.32);
+    for (let i = 0; i < 6; i++) {
+      const pts = blob(x + (R() - 0.5) * rx * 0.95, y + (R() - 0.28) * ry * 0.78,
+        rx * (0.40 + R() * 0.28), ry * (0.38 + R() * 0.26), seed + i * 7, { amp: 0.22, n: 20 });
+      Cinema.paint.mass(c, pts, i % 2 ? deep : tones[0], { seed: seed + i * 7, inkWidth: 0, hatchAlpha: 0.18, hatchGap: 7 });
     }
     for (let i = 0; i < 5; i++) {
       const pts = blob(x + (R() - 0.5) * rx * 1.05, y + (R() - 0.55) * ry * 0.72,
         rx * (0.30 + R() * 0.22), ry * (0.28 + R() * 0.20), seed + 40 + i * 9, { amp: 0.22, n: 18 });
       Cinema.paint.mass(c, pts, tones[1], { seed: seed + 40 + i * 9, inkWidth: 0.7, inkAlpha: 0.24, hatchAlpha: 0.12, wobAmp: 0.3 });
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 5; i++) {
       const pts = blob(x - rx * 0.16 + (R() - 0.5) * rx * 0.7, y - ry * 0.30 + (R() - 0.5) * ry * 0.4,
         rx * (0.20 + R() * 0.14), ry * (0.18 + R() * 0.13), seed + 90 + i * 11, { amp: 0.24, n: 14 });
       c.save(); c.globalAlpha *= 0.66;
@@ -285,11 +286,11 @@
       c.restore();
     }
     // brush light: dry strokes catching the key light on the crown
-    for (let i = 0; i < 7; i++) {
-      const sx = x - rx * 0.55 + R() * rx * 0.8, sy = y - ry * 0.55 + R() * ry * 0.5;
-      const len = rx * (0.25 + R() * 0.4);
-      Cinema.paint.dryBrush(c, [[sx, sy], [sx + len * 0.5, sy - len * 0.18], [sx + len, sy - len * 0.05]],
-        light || tones[3] || '#e2dd9c', 4 + R() * 5, { seed: seed + i * 17, alpha: 0.20 + R() * 0.2, bristles: 4, spread: 0.7 });
+    for (let i = 0; i < 13; i++) {
+      const sx = x - rx * 0.6 + R() * rx * 0.9, sy = y - ry * 0.6 + R() * ry * 0.55;
+      const len = rx * (0.25 + R() * 0.45);
+      Cinema.paint.dryBrush(c, [[sx, sy], [sx + len * 0.5, sy - len * 0.2], [sx + len, sy - len * 0.05]],
+        light || tones[3] || '#e2dd9c', 4 + R() * 6, { seed: seed + i * 17, alpha: 0.22 + R() * 0.26, bristles: 4, spread: 0.7 });
     }
   }
 
@@ -396,14 +397,23 @@
       g.addColorStop(1, mixHex(look.grass, '#000000', 0.3) + 'dd');
       c.fillStyle = g; c.fillRect(0, top, M.w, base - top);
       // painterly path with rough dry-brush edges
+      const edge = (x, k) => M.sy(0.30 * k + Math.sin(x * 0.012 + k * 2.1) * 0.10 + Math.sin(x * 0.037 + k) * 0.045 + (R() - 0.5) * 0.06);
       const pathPts = [];
-      for (let x = -40; x <= M.w + 40; x += 26) pathPts.push([x, M.sy(0.30 + Math.sin(x * 0.012) * 0.07 + (R() - 0.5) * 0.05)]);
-      for (let x = M.w + 40; x >= -40; x -= 26) pathPts.push([x, M.sy(-0.26 + Math.sin(x * 0.012) * 0.09 + (R() - 0.5) * 0.06)]);
+      for (let x = -40; x <= M.w + 40; x += 18) pathPts.push([x, edge(x, 1)]);
+      for (let x = M.w + 40; x >= -40; x -= 18) pathPts.push([x, edge(x, -0.87)]);
       Cinema.paint.mass(c, pathPts, mixHex(look.path, look.grass, 0.2), { seed: 510, inkWidth: 0, hatchAlpha: 0.18, shadeColor: mixHex(look.path, '#000000', 0.5) });
-      for (let i = 0; i < 60; i++) {
-        const px = R() * M.w, py = M.sy(-0.2 + R() * 0.42);
-        Cinema.paint.dryBrush(c, [[px - 22, py], [px, py - 2], [px + 22, py + 2]],
-          mixHex(look.path, '#ffffff', 0.3), 3 + R() * 4, { seed: 520 + i, alpha: 0.14 + R() * 0.12, bristles: 5 });
+      // sunlit ruts down the middle of the path, and pebbles on it
+      for (let i = 0; i < 90; i++) {
+        const px = R() * M.w, py = M.sy(-0.22 + R() * 0.46);
+        const tone = R() > 0.5 ? mixHex(look.path, '#ffffff', 0.30) : mixHex(look.path, '#000000', 0.30);
+        Cinema.paint.dryBrush(c, [[px - 26, py], [px, py - 3], [px + 26, py + 3]],
+          tone, 3 + R() * 5, { seed: 520 + i, alpha: 0.12 + R() * 0.16, bristles: 5 });
+      }
+      for (let i = 0; i < 70; i++) {
+        const px = R() * M.w, py = M.sy(-0.24 + R() * 0.48);
+        const rr = 1.6 + R() * 3.4;
+        Cinema.paint.mass(c, blob(px, py, rr, rr * 0.7, 5600 + i, { amp: 0.22, n: 9 }),
+          mixHex('#9c8a70', look.fog, 0.25), { seed: 5600 + i, inkWidth: 0.5, hatchAlpha: 0.1 });
       }
       // dry-brush moss tufts and flowers along the walking band
       for (let i = 0; i < 420; i++) {
@@ -641,16 +651,32 @@
       ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
+    // dappled sunlight through the canopy: warm patches that break the field
+    for (let i = 0; i < 40; i++) {
+      const u = R() * R();
+      const y = horizon + u * (gl[1] - horizon) * 0.94;
+      const x = R() * W;
+      const rr = 26 + (1 - u) * 170;
+      const pg = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      pg.addColorStop(0, mixHex(look.key, look.grassLit, 0.30) + '40');
+      pg.addColorStop(0.6, mixHex(look.key, look.grassLit, 0.45) + '16');
+      pg.addColorStop(1, mixHex(look.key, look.grassLit, 0.45) + '00');
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(1, 0.3); ctx.translate(-x, -y);
+      ctx.fillStyle = pg;
+      ctx.beginPath(); ctx.arc(x, y, rr, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     // foreshortened grass: dense and tiny at the horizon, larger near the front
     const band = Math.max(40, gl[1] - horizon);
-    for (let i = 0; i < 460; i++) {
+    for (let i = 0; i < 900; i++) {
       const u = Math.pow(R(), 1.8);
       const y = horizon + u * band;
       const x = R() * W;
-      const len = 3 + u * 26 + R() * 6;
+      const len = 3 + u * 30 + R() * 7;
       const tone = R() > 0.45 ? look.grassLit : mixHex(look.grass, '#000000', 0.32);
       Cinema.paint.dryBrush(ctx, [[x, y], [x + (R() - 0.5) * 5, y - len * 0.6], [x + (R() - 0.5) * 9, y - len]],
-        tone, 2 + u * 5 + R() * 2, { seed: 6160 + i, alpha: 0.14 + u * 0.26, bristles: 3, spread: 0.8 });
+        tone, 2 + u * 6 + R() * 2, { seed: 6160 + i, alpha: 0.16 + u * 0.30, bristles: 3, spread: 0.8 });
     }
   }
 

@@ -1464,10 +1464,42 @@ function person(w) { const m = measure(w), R = ramp(w.skin); return Object.assig
 const skinFor = w => ({ name: w.name, look: 'v2', painted: true, body: { height: w.body.height, weight: w.body.weight || .12, belly: w.body.belly || 0, hunch: w.body.hunch || 0 }, motion: { weight: w.manner.weight, energy: w.manner.energy, ...(w.body.age === 'old' ? { age: 'elder' } : w.body.age === 'child' ? { age: 'child' } : {}) }, skin: w.skin, face: {}, hair: { style: 'short' }, wear: { top: { color: '#777777', sleeves: 1.2, length: .3 }, legs: { color: '#555555' } }, shoes: { style: 'boot', color: '#74482f' }, dims: w.m.dims });
 const RING = Array.from({ length: 28 }, (_, i) => i * TAU / 28), VIS0 = 0;   // at 50 degrees, the angles round the body the camera can see: 0 = front, 90 = his right side
 
+// A hood is worn OVER the head. The old renderer drew a band around the neck, which the
+// skull and the hair then covered, so the wearer of wear.hood looked bare-headed.
+// This paints the hood in head space, on top of the head, framing the face.
+// Head space: face centred on x = 8, skull top y = -150, brows -30, chin 110.
+const HOOD_ON_HEAD = (c, side) => {
+  const cx = 6, cy = -30;
+  const arc = (rx, ry, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = lerp(a0, a1, i / n) * D2;
+    return [cx + rx * Math.sin(a), cy - ry * Math.cos(a)];
+  });
+  let P, folds, shade;
+  if (side) {
+    // side view: one closed shape over the skull, open at the face, draping behind
+    P = [[60, -120], [30, -158], [-20, -168], [-70, -146], [-104, -96], [-120, -30], [-118, 60],
+      [-110, 120], [-88, 146], [-30, 128], [45, 95], [18, 50], [6, -10], [26, -70]];
+    folds = [[[-30, -150], [-58, -80], [-74, -6]], [[-80, -120], [-98, -46], [-100, 44]]];
+    shade = [[60, -120], [26, -70], [6, -10], [18, 50], [45, 95], [30, 92], [4, 46], [-6, -8], [14, -66], [48, -110]];
+  } else {
+    // front view: a band around the face opening, wide over the crown
+    P = [[-106, 116], ...arc(108, 136, -100, 100, 16), [114, 116], [80, 106],
+      ...arc(78, 92, -100, 100, 16).reverse(), [-76, 106]];
+    folds = [[[-16, -148], [-44, -80], [-56, 0]], [[30, -144], [52, -74], [60, 4]]];
+    shade = [...arc(78, 92, -100, 100, 16), ...arc(64, 78, -100, 100, 16).reverse()];
+  }
+  form(P, { c, s: mulc(c, [.56, .5, .62]), l: mix(c, '#ffe7bd', .34), w: 3.4, grain: 1, in: (d, l) => {
+    patch(shade, d, 2.2, .32);
+    for (const f of folds) ink(f, 7, d, { t0: .55, t1: .12, wob: .8 });
+    ink(folds[0].map(a => [a[0] + 9, a[1] - 6]), 4, l, { t0: .35, t1: .08, a: .7, wob: .8 });
+  } });
+};
+
 function figure(t) {
   const w = A.who, m = w.m, k = m.k, wr = w.wear, R = w.R; Object.assign(S, R);
   const q = A.pose(t), W0 = 2 * Math.PI * t / A.dur, PD = PSI / D2, FRONT = PD > 68, VIS = [178 - PD, 2 - PD], vc = (a, e = 4) => clamp(a, VIS[1] - e, VIS[0] + e), FAR = .3 * clamp((96 - PD) / 46), TR = A.trail(t), ph = 2 * Math.PI * A.ph(t), ch = q.T3, lag = clamp(q.lag || 0, -.035, .035), cam = { psi: PSI, tip: TIP, s: SC, o: [600, GY] }; camx = 0;
   let LK = 'shadow', ln = 0; const tag = n => { LK = n; ln = 0; }, part = f => { const id = A.id + LK + ln++; sc = keyOf(id) * 200; call = 0; ids = sc * 40; PAL = null; f(); PAL = null; }, group = (n, f) => { const a = LK, b = ln; tag(n); f(); LK = a; ln = b; };
+
   // where things are on this body
   const surf3 = (u, deg, e = 0) => { const p = m.prof(u), a = deg * D2; return ch(u, p.c + (p.a + e) * Math.cos(a), (p.b + e) * Math.sin(a)); }, surfR = (u, deg, e) => p2(surf3(u, deg, e)), surf = (u, deg, e) => surfR(u, vc(deg, 10), e), ring = (u, e = 0) => RING.map(a => surfR(u, a / D2, e));
   const LP = (i, s) => { const l = q.legs[i]; return s <= 1 ? at3(l.hip, l.knee, s) : at3(l.knee, l.ank, s - 1); }, LD = (i, s) => { const l = q.legs[i], a = nrm(sub(l.knee, l.hip)), b = nrm(sub(l.ank, l.knee)); return nrm(at3(a, b, clamp((s - .8) / .4))); };
@@ -1584,7 +1616,6 @@ function figure(t) {
     PAL = tint('#b5432c', wr.cowl); mass([[...L.slice(0, K), ...end, ...L.slice(K + 7, 2 * K + 7)]], { c: '#a93c28', s: '#6a222a', l: '#d5663a', sh: 24, rim: 9, w: 3.8, in: (d2, l2) => { fold(c.map((a, i) => [a[0], a[1] + 6 + 5 * Math.sin(i)]), 12, '#5a1b26', l2); fold(c.slice(1, 5).map((a, i) => [a[0], a[1] - 14 + 3 * i]), 7, d2); } }); }); }
   const HOLE = i => { if (!ct || !ct.sleeveless || wr.cowl || wr.shawl || wr.apron) return; const zs = i ? -1 : 1, sh = q.arms[i].sh, up = clamp((q.arms[i].el[1] - sh[1] + .02 * k) / (-.16 * k)), c = i && !FRONT ? mix(ct.color, '#4a2f45', FAR) : ct.color, O = [p2(ch(.474, .004 * k, zs * m.dims.shW * .30)), p2(add(sh, [-.004 * k, .014, -zs * .034 * k])), p2(add(sh, [.004 * k, .006, -zs * .004 * k])), p2(add(sh, [.036 * k, -.040, -zs * .002 * k])), p2(add(sh, [.050 * k, -.092, -zs * .016 * k])), p2(add(sh, [.050 * k, -.145, -zs * .024 * k])), surf(.215, zs * 86, .012)], I = [surf(.225, zs * 60, .012), surf(.30, zs * 26, .012), surf(.36, zs * 20, .012), p2(ch(.415, .055 * k, zs * m.dims.shW * .25)), p2(ch(.455, .03 * k, zs * m.dims.shW * .24))]; part(() => { X.fillStyle = c; X.fill(path(trace([...O, ...I]))); patch([O[2], O[3], O[4], O[5], O[6], p2(add(sh, [.050 * k, -.14, -zs * .038 * k])), p2(add(sh, [.050 * k, -.09, -zs * .031 * k])), p2(add(sh, [.034 * k, -.04, -zs * .018 * k]))], mulc(c, [.72, .68, .76]), 1.6, i ? .5 : .85); ink(trace(O.slice(0), false), 4.4, mulc(c, [.36, .34, .44]), { t0: .5, t1: .5, wob: .5 }); if (ct.trim) ink(trace(O.slice(2), false), 8 * k, ct.trim, { t0: .9, t1: .7 }); }); };
   if (FRONT) group('arm1', () => ARM(1)); if (FRONT) HOLE(1); group('arm0', () => ARM(0)); if (PD > 24) HOLE(0); if (!seam) NECK();
-  if (wr.hood) { tag('hood'); part(() => { const c = wr.hood, r0 = (u, a, e) => p2(ch(u, -.015 * k + (m.prof(.47).a * .62 + e) * Math.cos(a * D2), (m.prof(.47).b * .74 + e) * Math.sin(a * D2))), A1 = [], n = 12; for (let i = 0; i <= n; i++) { const a = lerp(VIS[0] + 12, VIS[1] - 12, i / n); A1.push([a, r0(.505, a, .006)]); } const bk = a => clamp((Math.abs(a) - 60) / 90), tp = i => Math.pow(Math.sin(Math.PI * clamp(VIS[0] > 140 ? .5 + i / n * .5 : i / n, .03, .97)), .6); form([...A1.map(q => q[1]), ...A1.slice().reverse().map(([a], i) => r0(lerp(.485, .425 - .055 * bk(a), tp(n - i)), a, (.008 + (.026 + .045 * bk(a)) * tp(n - i)) * k))], { c, s: mulc(c, [.64, .6, .7]), w: 3.6, grain: 0, in: (d, l) => { const L = v => A1.map(([a]) => r0(lerp(.50, .43, v), a, lerp(.01, .032, v) * k)); ink(L(.45), 5, mulc(c, [.5, .46, .57]), { t0: .4, t1: .4 }); ink(L(.2), 5, l, { t0: .5, t1: .5, a: .7 }); } }); for (const a of [16, -14]) if (a > VIS[1]) ink([r0(.44, a, .036 * k), surf(.36, a, .012), surf(.29, a * .9, .012)], 5, '#efe6d2', { t0: .9, t1: .7 }); }); }
   function DRAPE() { tag('drape'); const lim0 = FRONT ? VIS[0] - 20 : 400; part(() => { const o = wr.drape, c = o.color, dk = mulc(c, [.5, .46, .57]), e = .012, z = -m.dims.shW, lo = [surf(.045, Math.min(118, lim0), e), surf(.075, 66, e), surf(.135, 26, e), surf(.23, -20, e), surf(.33, -58, e), p2(ch(.455, -.01 * k, z * .80))], up = [p2(ch(.478, .02 * k, z * .34)), surf(.425, -4, e), surf(.355, 34, e), surf(.28, Math.min(76, lim0), e), surf(.235, Math.min(122, lim0), e)];
     form([...lo, ...up], { c, s: mulc(c, [.66, .62, .7]), w: 3.8, grain: 0, in: (d, l) => { patch([surf(.24, 130), surf(.27, 80), surf(.2, 60), surf(.1, 58), surf(.03, 60), surf(.03, 130)], d, 2.4, .85); for (const [u, w0, x] of [[.25, 12, dk], [.5, 10, d], [.75, 12, dk]]) { const L0 = lo.slice(0, 5), U0 = up.slice().reverse(); fold(L0.map((a, i) => [lerp(a[0], U0[i][0], u), lerp(a[1], U0[i][1], u)]), w0 * k, x, l); } brush([surf(.16, 60), surf(.24, 20), surf(.34, -20)], 26, l, .45); ink(lo.map(a => a.slice(0, 2)), 22 * k, o.trim || dk, { t0: .95, t1: .95, wob: .5 }); } }); }); }
   if (wr.drape && FRONT) DRAPE();
@@ -1747,7 +1778,7 @@ function drawHead(p) { const LP = A.who.face.lips ? [mulc(A.who.face.lips, [.72,
     if (HR.style === 'puffs') { cap([[64, -86], [44, -78], [24, -60], [12, -36], [8, -8, 1], [-8, -22], [-30, -26], [-42, 0]], hP.a); earS(); for (const [c, l] of [[[[60, -92], [28, -112], [-8, -116]], 1], [[[44, -78], [20, -94], [-4, -100]], 0], [[[24, -60], [8, -76], [-10, -84]], 1], [[[12, -34], [2, -52], [-14, -64]], 0], [[[-62, 40], [-58, 0], [-46, -34]], 1], [[[-92, 14], [-84, -20], [-64, -50]], 0], [[[-108, -40], [-92, -58], [-72, -70]], 1]]) st2(c, 4.6, l ? hP.c : hP.k); fix(() => { for (const [x, y] of [[62, -82], [44, -76], [26, -58], [14, -34]]) ink([[x - 5, y + 4], [x - 1, y - 6], [x + 6, y - 2], [x + 3, y + 5]], 3.6, hP.a, { t0: .5, t1: .2 }); });  fix(() => form([[-20, -92], [-44, -100], [-52, -84], [-34, -70], [-20, -76]], { c: HR.ties || '#c0392b', w: 3, grain: 0 })); fix(() => puff(-54, -140, 66, 1)); }
     if (HR.style === 'bun') { cap([[66, -88], [50, -84], [28, -70], [12, -46], [6, -14, 1], [-8, -26], [-30, -28], [-42, 0]], hP.a, .55); earS(); for (const [c, w, l] of [[[[62, -92], [20, -122], [-36, -136], [-74, -132]], 4.4, 'k'], [[[44, -82], [6, -106], [-40, -122], [-78, -124]], 3.4, 'l'], [[[24, -66], [-10, -88], [-50, -108], [-80, -118]], 4, 'k'], [[[12, -44], [-18, -66], [-54, -92], [-84, -112]], 3.4, 'c'], [[[-34, -26], [-54, -50], [-74, -82], [-90, -108]], 4, 'k'], [[[-52, 30], [-72, -10], [-88, -54], [-96, -98]], 3.4, 'l'], [[[-84, 34], [-100, -8], [-106, -50], [-102, -92]], 4, 'k']]) st2(c, w, hP[l]); fix(() => lock([[8, -34, 7], [0, -6, 6], [-2, 20, 4], [6, 46, .6]], hP.b, { dep: 0, l: hP.l })); st2([[40, -84], [52, -66], [52, -50]], 2.4, hP.c); }
     if (HR.style === 'bald') { fix(() => { const sh = a => a.map(q => [q[0], q[1] * FC.fore]); patch(sh([[4, -120], [32, -110], [52, -92], [62, -70], [48, -74], [24, -96]]), S.l, 2, .9); patch(sh([[28, -106], [42, -98], [50, -84], [38, -88]]), S.h, 1.4, .9); }); fix(() => form([[6, -28, 1], [-14, -40], [-50, -46], [-84, -44], [-103, -34], [-102, 2], [-86, 34], [-68, 54], [-48, 54], [-38, 24], [-26, -6], [-6, -10], [-2, 10], [6, 16]], { c: hP.a, s: hP.k, l: hP.c, ink: hP.i, w: 2.6, grain: 0, in: () => { for (let i = 0; i < 9; i++) ink([[-14 - i * 9, -40 + i], [-26 - i * 8, -8 + i * 2], [-34 - i * 6, 40 - i]], 4, i % 2 ? hP.k : hP.b, { t0: .3, wob: 1 }); } })); earS(); }
-    if (HS.sf) HS.sf(Object.assign(HX, { cap, earS, st2 })); if (HR.hat) HATS[HR.hat.style].s(HX, HR.hat); FACEBITS_S(HX);
+    if (HS.sf) HS.sf(Object.assign(HX, { cap, earS, st2 })); if (HR.hat) HATS[HR.hat.style].s(HX, HR.hat); FACEBITS_S(HX); if (A.who.wear && A.who.wear.hood) HOOD_ON_HEAD(A.who.wear.hood, 1);
     X.restore(); return; }
   if (HR.style === 'swept') { fix(() => { const bk = [[-60, 40], [-96, 20], [-122, 34, 1], [-108, -2], [-138, -6, 1], [-112, -38], [-136, -66, 1], [-104, -84], [-108, -122, 1], [-70, -120], [-44, -160, 1], [-14, -134], [30, -156, 1], [46, -126], [92, -122, 1], [84, -84], [106, -50, 1], [86, -10], [90, 30, 1], [60, 20], [0, -20]].map((q, i) => { const k = q[2] ? .8 : .15; return [q[0] - sy * 12 + W(k, i * .7), q[1] + W(k, i + 2) * .4, ...q.slice(2)]; }); hair(() => form(bk, { c: hP.k, w: 3.4, grain: 0 })); });
   for (const [c, col] of [[[[50, -104, 17], [84, -112, 13], [106, -100, 6], [116, -80, .6]], hP.b], [[[56, -74, 17], [92, -76, 12], [108, -56, 6], [110, -32, .6]], hP.a], [[[58, -36, 15], [84, -24, 11], [94, -2, 5], [90, 26, .6]], hP.b], [[[50, -10, 12], [70, 8, 9], [78, 28, 4], [72, 46, .6]], hP.a]]) fix(() => lock(c, col, { dep: -62 })); }
@@ -1834,6 +1865,8 @@ function drawHead(p) { const LP = A.who.face.lips ? [mulc(A.who.face.lips, [.72,
     fix(() => lock([[-70, -36, 7], [-84, -8, 6], [-86, 22, 4], [-78, 46, .6]], hP.b, { dep: 34, l: hP.l })); fix(() => lock([[70, -36, 6], [80, -10, 5], [78, 16, 3], [72, 34, .6]], hP.a, { dep: 60, l: hP.l })); strand([[-20, -90], [-34, -72], [-36, -56]], 2.4, hP.c, 60); }
   if (HR.style === 'bald') { fix(() => { const z = FC.temple; const sh = a => a.map(q => [q[0] + 18 * sy, q[1] * FC.fore]); patch(sh([[8, -100], [34, -98], [54, -84], [62, -66], [46, -70], [22, -84]]), S.l, 2, .9); patch(sh([[30, -93], [44, -88], [52, -78], [40, -80]]), S.h, 1.4, .9); form([[-78, -34], [-70, -36], [-66, -14], [-65, 16, 1], [-74, 20], [-84, -2], [-84, -24]].map(q => [q[0] * z + 4 * sy, q[1]]), { c: hP.a, s: hP.k, ink: hP.a, w: 1.6, amp: 2.4, grain: 0, in: () => { for (let i = 0; i < 5; i++) ink([[-64 - i * 5, -42], [-69 - i * 4, -18], [-67 - i * 4, 8]], 3, i % 2 ? hP.k : mix(hP.a, hP.b, .4), { t0: .3, wob: 1 }); } }); }); }
   if (HS.ff) HS.ff(Object.assign(HX, { capF, strand })); if (HR.hat) HATS[HR.hat.style].f(HX, HR.hat); FACEBITS_F(HX);
+  // the hood is worn over the head, so it is painted last, on top of the hair
+  if (A.who.wear && A.who.wear.hood) HOOD_ON_HEAD(A.who.wear.hood, p.side ? 1 : 0);
   X.restore();
 }
 

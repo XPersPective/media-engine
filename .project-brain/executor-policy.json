@@ -8,8 +8,8 @@
   },
   "scheduling": {
     "mode": "parallel",
-    "max_parallel": 32,
-    "auto": true
+    "max_parallel": 3,
+    "auto": false
   },
   "origin": "user",
   "quota_recovery": {
