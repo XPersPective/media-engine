@@ -596,6 +596,10 @@
     ctx.fillStyle = blush; ctx.globalAlpha *= 0.24;
     ctx.beginPath(); ctx.ellipse(9, 4, 5.5, 3.6, -0.1, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.ellipse(-5, 4.5, 4.2, 3.0, 0.1, 0, TAU); ctx.fill();
+    // Soft warm bridge/cheekbone light glaze for close-up dimensionality
+    ctx.fillStyle = '#fff3db'; ctx.globalAlpha = 0.22;
+    ctx.beginPath(); ctx.ellipse(7.5, -1.5, 3.2, 5.0, 0.18, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-3.5, 1.5, 3.8, 2.2, -0.15, 0, TAU); ctx.fill();
     ctx.restore();
 
     if (lines > 0.2) {
@@ -624,14 +628,21 @@
         ctx.beginPath(); ctx.arc(gazeX * 1.8, gazeY * 1.3, ry * 0.44, 0, TAU); ctx.fill();
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.arc(gazeX * 1.2 - 1.1, gazeY - 1.1, 1.0, 0, TAU); ctx.fill();
+        // Subtle warm lower-lid crease
+        ctx.strokeStyle = colorMix(skin, '#5c3326', 0.42); ctx.lineWidth = 0.85;
+        ctx.beginPath(); ctx.moveTo(-rx * 0.75, ry * 0.75); ctx.quadraticCurveTo(0, ry * 1.15, rx * 0.75, ry * 0.7); ctx.stroke();
+        // Upper lash line
         ctx.strokeStyle = '#2d1c16'; ctx.lineWidth = 1.7;
         ctx.beginPath(); ctx.moveTo(-rx * 1.05, -ry * 0.15); ctx.quadraticCurveTo(0, -ry * 1.35, rx * 1.08, -ry * 0.1); ctx.stroke();
       }
-      ctx.strokeStyle = '#472c1e'; ctx.lineWidth = 1.45;
+      // Soft tapered eyebrow silhouette (not a stiff bar)
+      ctx.fillStyle = '#472c1e';
       ctx.beginPath();
-      ctx.moveTo(-rx * 1.1, -ry * 1.75 - browMood * 1.6);
-      ctx.quadraticCurveTo(0, -ry * 2.25, rx * 1.05, -ry * 1.7 + browMood * 1.4);
-      ctx.stroke();
+      ctx.moveTo(-rx * 1.15, -ry * 1.65 - browMood * 1.6);
+      ctx.quadraticCurveTo(0, -ry * 2.42, rx * 1.12, -ry * 1.68 + browMood * 1.4);
+      ctx.quadraticCurveTo(0, -ry * 1.98, -rx * 1.15, -ry * 1.65 - browMood * 1.6);
+      ctx.closePath();
+      ctx.fill();
       ctx.restore();
     };
     drawEye(10.5, -4.5, 3.4, 3.2);
@@ -643,13 +654,30 @@
     const mw = 6.4 * wide;
     ctx.save(); ctx.translate(mx, my);
     if (open < 0.06) {
-      ctx.strokeStyle = '#8b3e36';
-      ctx.lineWidth = v.press > 0.5 ? 2.2 : 1.5;
-      ctx.lineCap = 'round';
       const sm = v.press > 0.5 ? 0 : smile * 2.8;
+      // Soft rosy lip body (subtle cupid's bow)
+      ctx.fillStyle = 'rgba(182, 90, 82, 0.36)';
       ctx.beginPath();
-      ctx.moveTo(-mw, -sm * 0.4);
-      ctx.quadraticCurveTo(0, sm, mw, -sm * 0.5);
+      ctx.moveTo(-mw * 0.92, -sm * 0.35);
+      ctx.quadraticCurveTo(-mw * 0.32, -1.25 - sm * 0.1, 0, -0.55 - sm * 0.1);
+      ctx.quadraticCurveTo(mw * 0.32, -1.25 - sm * 0.1, mw * 0.92, -sm * 0.42);
+      ctx.quadraticCurveTo(0, 1.9 + sm * 0.85, -mw * 0.92, -sm * 0.35);
+      ctx.closePath();
+      ctx.fill();
+      // Delicate parting line
+      ctx.strokeStyle = '#7d3630';
+      ctx.lineWidth = v.press > 0.5 ? 1.9 : 1.25;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-mw * 0.92, -sm * 0.35);
+      ctx.quadraticCurveTo(0, 0.35 + sm * 0.9, mw * 0.92, -sm * 0.42);
+      ctx.stroke();
+      // Faint lower-lip shadow for gentle sculptural volume
+      ctx.strokeStyle = colorMix(skin, '#6e372a', 0.40);
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(-mw * 0.42, 2.35 + sm * 0.55);
+      ctx.quadraticCurveTo(0, 3.05 + sm * 0.65, mw * 0.42, 2.3 + sm * 0.55);
       ctx.stroke();
     } else {
       const mh = 1.8 + open * 6.8;
@@ -1003,17 +1031,25 @@
     drawLeg(gait.haunch, gait.backFar, darkCoat, false, seed + 1);
     drawLeg(gait.shoulder, gait.frontFar, darkCoat, true, seed + 5);
 
-    // Bushy organic swaying tail
+    // Bushy organic swaying tail with soft pale tip
     const hx = gait.haunch[0], hy = gait.haunch[1] + breath * 0.4;
     const sw = (gait.tailSway || 0) * 18 * sc;
     const tailPts = [
-      [hx - 4 * f * sc, hy - 8 * sc],
-      [hx - 32 * f * sc, hy + 4 * sc + sw * 0.5],
-      [hx - 62 * f * sc, hy + 20 * sc + sw],
-      [hx - 48 * f * sc, hy + 30 * sc + sw],
-      [hx - 16 * f * sc, hy + 10 * sc + sw * 0.3],
+      [hx - 4 * f * sc, hy - 9 * sc],
+      [hx - 24 * f * sc, hy - 3 * sc + sw * 0.35],
+      [hx - 48 * f * sc, hy + 8 * sc + sw * 0.72],
+      [hx - 66 * f * sc, hy + 21 * sc + sw],
+      [hx - 54 * f * sc, hy + 33 * sc + sw],
+      [hx - 30 * f * sc, hy + 21 * sc + sw * 0.6],
+      [hx - 14 * f * sc, hy + 10 * sc + sw * 0.25],
     ];
-    paintMass(ctx, tailPts, darkCoat, { seed: seed + 10, lightDir, hatchAlpha: 0.24 });
+    paintMass(ctx, tailPts, darkCoat, { seed: seed + 10, lightDir, hatchAlpha: 0.24, corner: 1.8 });
+    paintMass(ctx, [
+      [hx - 48 * f * sc, hy + 14 * sc + sw * 0.8],
+      [hx - 64 * f * sc, hy + 22 * sc + sw],
+      [hx - 54 * f * sc, hy + 30 * sc + sw],
+      [hx - 40 * f * sc, hy + 22 * sc + sw * 0.75],
+    ], ruffColor, { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 1.6 });
 
     // Organic S-curved wolf torso (deep chest, tucked waist, muscular haunch)
     const sx = gait.shoulder[0], sy = gait.shoulder[1] + breath;
@@ -1032,7 +1068,7 @@
       [hx - 2 * f * sc, hy + 11 * sc],
       [hx - 10 * f * sc, hy + 14 * sc],
     ];
-    paintMass(ctx, torsoPts, color, { seed: seed + 12, lightDir, rimColor, hatchAlpha: 0.24 });
+    paintMass(ctx, torsoPts, color, { seed: seed + 12, lightDir, rimColor, hatchAlpha: 0.24, corner: 1.8 });
 
     // Fur: dry-brush streaks along the spine and flank, so the coat is a
     // painted surface instead of one flat polygon of colour.
@@ -1060,10 +1096,27 @@
       [sx - 3 * f * sc, sy + 14 * sc],
       [sx - 8 * f * sc, sy - 2 * sc],
     ];
-    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0.9, hatchAlpha: 0.14 });
+    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0.9, hatchAlpha: 0.14, corner: 1.8 });
 
     drawLeg(gait.haunch, gait.backNear, color, false, seed + 20);
     drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25);
+
+    // Blended haunch & shoulder fur/muscle caps (inkWidth: 0) so near legs
+    // emerge organically from the torso instead of showing a hard bolted seam
+    paintMass(ctx, [
+      [hx - 12 * f * sc, hy - 8 * sc],
+      [hx + 8 * f * sc, hy - 11 * sc],
+      [hx + 14 * f * sc, hy + 4 * sc],
+      [hx + 4 * f * sc, hy + 13 * sc],
+      [hx - 11 * f * sc, hy + 9 * sc],
+    ], color, { seed: seed + 27, lightDir, inkWidth: 0, hatchAlpha: 0.14, corner: 1.8 });
+    paintMass(ctx, [
+      [sx - 11 * f * sc, sy - 11 * sc],
+      [sx + 9 * f * sc, sy - 12 * sc],
+      [sx + 13 * f * sc, sy + 4 * sc],
+      [sx + 3 * f * sc, sy + 12 * sc],
+      [sx - 10 * f * sc, sy + 8 * sc],
+    ], color, { seed: seed + 28, lightDir, inkWidth: 0, hatchAlpha: 0.12, corner: 1.8 });
 
     // Sculpted Wolf Head + Organic Curved Articulated Jaw
     ctx.save();
@@ -1073,7 +1126,7 @@
 
     // Back ear (organic curved silhouette)
     ctx.save(); ctx.rotate(-earTwitch);
-    paintMass(ctx, [[-6, -16], [-2, -31], [4, -44], [9, -36], [13, -24], [15, -14]], darkCoat, { seed: seed + 30, inkWidth: 1.2 });
+    paintMass(ctx, [[-6, -16], [-2, -31], [4, -44], [9, -36], [13, -24], [15, -14]], darkCoat, { seed: seed + 30, inkWidth: 1.2, corner: 1.5 });
     ctx.restore();
 
     // Organic tapered lower jaw (curved chin, NOT a blocky gray box!)
@@ -1088,7 +1141,7 @@
       ctx.fillStyle = '#f6efe0';
       ctx.beginPath(); ctx.moveTo(24, -1); ctx.lineTo(26, -6.5); ctx.lineTo(28, -1); ctx.fill();
     }
-    paintMass(ctx, [[-6, -1], [14, -2], [33, -1], [31, 4], [21, 8], [7, 9], [-5, 6]], '#78828e', { seed: seed + 32, inkWidth: 1.2, wobAmp: 0.25 });
+    paintMass(ctx, [[-6, -1], [14, -2], [33, -1], [31, 4], [21, 8], [7, 9], [-5, 6]], '#78828e', { seed: seed + 32, inkWidth: 1.2, wobAmp: 0.25, corner: 1.6 });
     ctx.restore();
 
     // Sculpted upper skull & tapered snout
@@ -1096,7 +1149,9 @@
       [-20, 6], [-21, -6], [-16, -16], [-6, -22], [4, -23], [14, -18], [22, -11],
       [31, -8], [41, -6], [45, -2], [42, 3], [30, 5], [14, 5], [2, 8], [-8, 9],
     ];
-    paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor, hatchAlpha: 0.22 });
+    paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor, hatchAlpha: 0.22, corner: 1.6 });
+    // Soft cheek ruff tuft blending skull into neck
+    paintMass(ctx, [[-17, 1], [-8, -2], [2, 3], [-4, 11], [-14, 10]], ruffColor, { seed: seed + 36, inkWidth: 0, hatchAlpha: 0.08, corner: 1.6 });
     if (jawOpen > 0.10) {
       ctx.fillStyle = '#f6f0e2';
       ctx.beginPath(); ctx.moveTo(27, 4); ctx.lineTo(29, 10); ctx.lineTo(31, 4); ctx.fill();
@@ -1109,19 +1164,22 @@
 
     // Front ear (organic curved silhouette + soft inner tuft)
     ctx.save(); ctx.rotate(earTwitch);
-    paintMass(ctx, [[-15, -12], [-13, -29], [-8, -45], [-2, -35], [4, -23], [6, -14]], color, { seed: seed + 38, lightDir, inkWidth: 1.3 });
-    paintMass(ctx, [[-10, -18], [-8, -32], [-5, -35], [-1, -24], [0, -18]], '#6e6a6e', { seed: seed + 39, inkWidth: 0 });
+    paintMass(ctx, [[-15, -12], [-13, -29], [-8, -45], [-2, -35], [4, -23], [6, -14]], color, { seed: seed + 38, lightDir, inkWidth: 1.3, corner: 1.5 });
+    paintMass(ctx, [[-10, -18], [-8, -32], [-5, -35], [-1, -24], [0, -18]], '#6e6a6e', { seed: seed + 39, inkWidth: 0, corner: 1.5 });
     ctx.restore();
 
-    // Glowing amber eye + brow
+    // Glowing amber eye + sculpted dark brow ridge
     ctx.save();
     ctx.fillStyle = 'rgba(255,190,64,0.32)';
     ctx.beginPath(); ctx.arc(13, -9, 9, 0, TAU); ctx.fill();
-    paintMass(ctx, [[6, -10], [13, -15], [21, -8], [13, -4]], eyeColor, { seed: seed + 40, inkWidth: 1.1, hatchAlpha: 0 });
+    paintMass(ctx, [[6, -10], [13, -15], [21, -8], [13, -4]], eyeColor, { seed: seed + 40, inkWidth: 1.1, hatchAlpha: 0, corner: 1.2 });
     ctx.fillStyle = '#140e09';
     ctx.beginPath(); ctx.ellipse(14, -9.5, 1.7, 3.3, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff9e6';
     ctx.beginPath(); ctx.arc(12.2, -11, 1.1, 0, TAU); ctx.fill();
+    // Expressive hooded brow ridge
+    ctx.strokeStyle = darkCoat; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(4, -12.5); ctx.quadraticCurveTo(13, -17.5, 22.5, -10.5); ctx.stroke();
     ctx.restore();
 
     ctx.restore();
