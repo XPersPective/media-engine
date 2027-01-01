@@ -175,8 +175,20 @@ dialog::backdrop { background: rgb(4 9 8 / .78); }
   .catalog-row { flex-wrap: wrap; }
   .catalog-row .status-label { margin-left: 32px; }
 }
-.asset-image { grid-template: minmax(0,1fr) / minmax(0,1fr); }
-.asset-image img { min-height: 0; min-width: 0; }
+.asset-image { position: relative; grid-template: minmax(0,1fr) / minmax(0,1fr); }
+.asset-image img, .asset-image video { min-height: 0; min-width: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.media-badge { position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: rgb(16 20 20 / .82); border: 1px solid var(--line-strong); color: var(--accent); }
+.media-badge .icon { width: 16px; height: 16px; }
+.audio-thumb { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line-strong); color: var(--accent); font-size: 13px; font-weight: 600; }
+.audio-thumb .icon { width: 18px; height: 18px; }
+.audio-player-card { display: grid; gap: 14px; padding: 18px; border-radius: 10px; background: var(--inset); border: 1px solid var(--line); }
+.audio-player-info { display: flex; align-items: center; gap: 12px; }
+.audio-player-info > .icon { width: 28px; height: 28px; color: var(--accent); flex: none; }
+.audio-player-card audio { width: 100%; min-height: 44px; }
+.detail-body video { background: #000; border-radius: 8px; }
+.topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.shutdown-btn { min-height: 36px; padding: 6px 10px; font-size: 13px; }
+.shutdown-btn:not([aria-disabled="true"]):hover { color: var(--error); }
 .asset-card-copy { grid-template-columns: minmax(0,1fr); }
 #more { margin: 16px auto 0; }
 @media (max-width: 800px) {
@@ -184,4 +196,5 @@ dialog::backdrop { background: rgb(4 9 8 / .78); }
  .input-list:has(.empty-row) { display:none; }
  .gallery-assets { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .asset-meta { font-size: 12px; }
+ .shutdown-btn span { display: none; }
 }

@@ -74,9 +74,8 @@ try {
       ),
     )
   }
-  await page.focus('#mic-toggle')
+  await page.focus('#start-recording')
   await page.keyboard.press('Enter')
-  await page.click('#start-recording')
   await page.waitForSelector('#stop-mic', { visible: true })
   await delay(1300)
   await page.click('#stop-mic')

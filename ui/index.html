@@ -27,6 +27,7 @@
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="icon-retry" viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8 8 0 1 1 1 7"/></symbol>
     <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="icon-power" viewBox="0 0 24 24"><path d="M12 3v9m5.6-6.6a8 8 0 1 1-11.2 0"/></symbol>
   </svg>
   <a class="skip-link" href="#main">İçeriğe geç</a>
   <header class="topbar">
@@ -40,7 +41,10 @@
         <button type="button" class="nav-button" data-page="adapters" aria-controls="adapters"><svg class="icon" aria-hidden="true"><use href="#icon-tool"/></svg>Adaptörler</button>
         <button type="button" class="nav-button" data-page="protocols" aria-controls="protocols"><svg class="icon" aria-hidden="true"><use href="#icon-book"/></svg>Protokoller</button>
       </nav>
-      <span id="connection" class="connection" data-state="loading" role="status"><span class="connection-dot"></span><span id="connection-text">Bağlanıyor</span></span>
+      <div class="topbar-right">
+        <span id="connection" class="connection" data-state="loading" role="status"><span class="connection-dot"></span><span id="connection-text">Bağlanıyor</span></span>
+        <button id="shutdown-button" type="button" class="button quiet shutdown-btn" title="Motoru kapat" aria-label="Motoru kapat"><svg class="icon" aria-hidden="true"><use href="#icon-power"/></svg><span>Kapat</span></button>
+      </div>
     </div>
   </header>
 

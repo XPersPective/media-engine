@@ -40,7 +40,7 @@ export function zip(id) {
   z.end()
   return z.outputStream
 }
-export function serve(port = 4183) {
+export function serve(port = 4183, { onShutdown } = {}) {
   const server = createServer(async (req, res) => {
     const json = (data, status = 200) => {
       res.writeHead(status, {
@@ -124,6 +124,15 @@ export function serve(port = 4183) {
         }
       }
       if (req.method === 'POST') {
+        if (p === '/api/shutdown') {
+          json({ ok: true })
+          setTimeout(() => {
+            server.close(() => {
+              if (onShutdown) onShutdown()
+            })
+          }, 80)
+          return
+        }
         if (p === '/api/upload')
           return json(
             await upload(

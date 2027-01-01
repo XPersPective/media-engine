@@ -44,17 +44,22 @@ function escapePs(str) {
 }
 
 function createShortcuts() {
-  const nodeExe = process.execPath
+  const wscriptExe = path.join(
+    process.env.SystemRoot || 'C:\\Windows',
+    'System32',
+    'wscript.exe',
+  )
+  const hiddenVbs = path.join(root, 'scripts', 'launch-hidden.vbs')
   const shortcuts = [
     {
       name: 'Medya Stüdyosu.lnk',
-      args: `"${launchScript}" studio`,
-      desc: 'Medya Stüdyosu — Aç / Kapat (Tekrar tıkla veya pencereyi kapat)',
+      args: `"${hiddenVbs}" studio`,
+      desc: 'Medya Stüdyosu — Arka planda sessiz açar; içeriden Kapat veya kısayola tekrar tıkla',
     },
     {
       name: 'Media Engine Panel.lnk',
-      args: `"${launchScript}" console`,
-      desc: 'Media Engine Yönetim Paneli — Aç / Kapat',
+      args: `"${hiddenVbs}" console`,
+      desc: 'Media Engine Yönetim Paneli — Arka planda sessiz açar; içeriden Kapat veya kısayola tekrar tıkla',
     },
   ]
 
@@ -66,7 +71,7 @@ function createShortcuts() {
   for (const s of shortcuts) {
     lines.push(
       `$lnk = $shell.CreateShortcut((Join-Path $desktop '${escapePs(s.name)}'))`,
-      `$lnk.TargetPath = '${escapePs(nodeExe)}'`,
+      `$lnk.TargetPath = '${escapePs(wscriptExe)}'`,
       `$lnk.Arguments = '${escapePs(s.args)}'`,
       `$lnk.WorkingDirectory = '${escapePs(root)}'`,
       `$lnk.IconLocation = '${escapePs(iconPath)},0'`,

@@ -144,7 +144,13 @@ try {
     const { startStudio } = await import(
       pathToFileURL(path.join(root, 'studio', 'server.mjs')).href
     )
-    const app = await startStudio({ port: cfg.port })
+    const app = await startStudio({
+      port: cfg.port,
+      onShutdown: () => {
+        removePidFile(cfg.pidFile)
+        process.exit(0)
+      },
+    })
     closeServer = () => app.close()
     const url = app.base + '/#token=' + app.token
     fs.writeFileSync(
@@ -163,7 +169,12 @@ try {
     const { serve } = await import(
       pathToFileURL(path.join(root, 'core', 'http.mjs')).href
     )
-    const server = serve(cfg.port)
+    const server = serve(cfg.port, {
+      onShutdown: () => {
+        removePidFile(cfg.pidFile)
+        process.exit(0)
+      },
+    })
     await once(server, 'listening')
     closeServer = () => new Promise((resolve) => server.close(resolve))
     openTarget = 'http://127.0.0.1:' + server.address().port

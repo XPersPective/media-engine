@@ -20,7 +20,9 @@ const show = (v) => console.log(JSON.stringify(v, null, 2))
 try {
   switch (cmd) {
     case 'serve': {
-      const s = serve(Number(a || process.env.PORT || 4183))
+      const s = serve(Number(a || process.env.PORT || 4183), {
+        onShutdown: () => process.exit(0),
+      })
       s.on('listening', () =>
         console.log('http://127.0.0.1:' + s.address().port),
       )

@@ -145,6 +145,7 @@ function showScreen(id) {
   for (const screen of ['login', 'welcome', 'studio'])
     byId(screen).hidden = screen !== id
   byId('model-settings').hidden = id !== 'studio'
+  byId('shutdown-button').hidden = id === 'login'
 }
 
 function mobileProjects(open) {
@@ -264,37 +265,67 @@ function renderAssets(items, id) {
   return list
 }
 
+function closeOnBackdrop(dialog) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog || (!event.clientX && !event.clientY)) return
+    const rect = dialog.getBoundingClientRect()
+    const inside =
+      event.clientX >= rect.left &&
+      event.clientX <= rect.right &&
+      event.clientY >= rect.top &&
+      event.clientY <= rect.bottom
+    if (!inside) dialog.close()
+  })
+}
+
+function openMediaLightbox(title, type, url) {
+  const dialog = byId('media-dialog')
+  const body = byId('media-dialog-body')
+  byId('media-dialog-title').textContent = title
+  body.replaceChildren()
+  const el = node(type === 'image' ? 'img' : type)
+  if (type === 'image') el.alt = title
+  else {
+    el.controls = true
+    el.autoplay = true
+    el.setAttribute('aria-label', title)
+  }
+  el.src = url
+  body.append(el)
+  if (!dialog.open) dialog.showModal()
+}
+
 function makeAssetView(asset, projectId) {
-  // Each occurrence keeps its own media element so multiple messages may
-  // reference the same asset while sharing the authenticated blob fetch.
   const item = node('li', 'asset')
-  item.append(node('p', 'asset-name', asset.name))
-  item.append(
-    node('p', 'meta', Intl.NumberFormat('tr-TR').format(asset.size) + ' bayt'),
-  )
   const mediaType = /^(image|video|audio)\//.exec(asset.mime || '')?.[1]
-  const preview = mediaType ? button('Önizle', 'quiet') : null
-  const download = button('İndir', 'quiet')
-  download.setAttribute('aria-label', asset.name + ' dosyasını indir')
   const feedback = node('p', 'meta')
   feedback.setAttribute('role', 'status')
-  item.append(feedback)
-  if (preview) {
-    preview.setAttribute(
-      'aria-label',
-      asset.name + ' dosyasının önizlemesini aç',
-    )
-    item.append(preview)
-    preview.addEventListener('click', async () => {
-      preview.disabled = true
+  const download = button('İndir', 'quiet compact-btn')
+  download.setAttribute('aria-label', asset.name + ' dosyasını indir')
+  const actions = node('div', 'asset-actions')
+  actions.append(download)
+  item.append(
+    node('p', 'asset-name', asset.name),
+    node('p', 'meta', Intl.NumberFormat('tr-TR').format(asset.size) + ' bayt'),
+    feedback,
+    actions,
+  )
+  if (mediaType) {
+    void (async () => {
       try {
         const url = await assetUrl(projectId, asset.id)
         if (!item.isConnected) return
         const media = node(mediaType === 'image' ? 'img' : mediaType)
-        if (mediaType === 'image') media.alt = asset.name
-        else {
+        if (mediaType === 'image') {
+          media.alt = asset.name
+          media.addEventListener('click', () =>
+            openMediaLightbox(asset.name, 'image', url),
+          )
+        } else {
           media.controls = true
+          media.preload = 'metadata'
           media.setAttribute('aria-label', asset.name)
+          if (mediaType === 'video') media.playsInline = true
         }
         media.addEventListener(
           'error',
@@ -306,14 +337,11 @@ function makeAssetView(asset, projectId) {
         )
         media.src = url
         item.prepend(media)
-        preview.remove()
       } catch (error) {
-        feedback.textContent = friendlyError(error)
-        preview.disabled = false
+        if (item.isConnected) feedback.textContent = friendlyError(error)
       }
-    })
+    })()
   }
-  item.append(download)
   download.addEventListener('click', async () => {
     download.disabled = true
     try {
@@ -578,9 +606,20 @@ function updateComposer() {
   byId('compose-status').textContent = draft.status
   byId('prompt').readOnly = draft.sending
   byId('add-files').disabled = draft.sending
-  byId('mic-toggle').disabled = draft.sending
+  byId('start-recording').disabled =
+    draft.sending ||
+    !!microphone ||
+    !navigator.mediaDevices?.getUserMedia ||
+    !window.MediaRecorder
+  byId('mic-dictate').disabled = draft.sending || !!microphone?.recorder
   byId('send').disabled =
     draft.sending || !!microphone || (!draft.text.trim() && !draft.files.length)
+}
+
+function autoSizePrompt() {
+  const el = byId('prompt')
+  el.style.height = 'auto'
+  el.style.height = Math.min(220, Math.max(48, el.scrollHeight)) + 'px'
 }
 
 function addFiles(files) {
@@ -652,7 +691,7 @@ async function sendPrompt(event) {
     : 'Stüdyo yanıtı bekleniyor…'
   updateComposer()
   byId('model-settings').open = false
-  closeMicPanel()
+  cancelMicrophone()
   try {
     for (const file of draft.files) {
       if (!file.asset) {
@@ -680,6 +719,7 @@ async function sendPrompt(event) {
     draft.status = ''
     if (activeProject === projectId) {
       byId('prompt').value = ''
+      autoSizePrompt()
       await refreshProject(projectId)
     }
   } catch (error) {
@@ -691,15 +731,20 @@ async function sendPrompt(event) {
   }
 }
 
-function renderMic(message) {
-  const busy = !!microphone
-  byId('mic-state').textContent = message || ''
-  byId('start-dictation').hidden = busy || !!recorded
-  byId('start-dictation').disabled = !speechSupport
-  byId('start-recording').hidden = busy || !!recorded
-  byId('start-recording').disabled =
-    !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder
-  byId('stop-mic').hidden = !busy
+let clipTimer
+function renderMic(message = '') {
+  const dictating = !!microphone?.recognition
+  const recording = !!microphone?.recorder
+  const stateEl = byId('mic-state')
+  stateEl.textContent = message
+  stateEl.hidden = !message
+  const dictateBtn = byId('mic-dictate')
+  dictateBtn.dataset.active = dictating ? 'true' : 'false'
+  dictateBtn.setAttribute('aria-pressed', String(dictating))
+  dictateBtn.title = dictating ? 'Dikteyi durdur' : 'Konuşarak yaz (Mikrofon)'
+  byId('clip-bar').hidden = !recording && !recorded
+  byId('clip-indicator').hidden = !recording
+  byId('stop-mic').hidden = !recording
   byId('attach-recording').hidden = !recorded
   byId('discard-recording').hidden = !recorded
   const preview = byId('recording-preview')
@@ -720,6 +765,7 @@ function dropRecording() {
 }
 
 function cancelMicrophone() {
+  clearInterval(clipTimer)
   const session = microphone
   microphone = undefined
   if (session?.recognition) {
@@ -733,74 +779,75 @@ function cancelMicrophone() {
   if (session?.recorder?.state === 'recording') session.recorder.stop()
   session?.stream?.getTracks().forEach((track) => track.stop())
   dropRecording()
-  closeMicPanel()
-  renderMic()
+  renderMic('')
 }
 
-function closeMicPanel() {
-  byId('mic-panel').hidden = true
-  byId('mic-toggle').setAttribute('aria-expanded', 'false')
-}
-
-function toggleMicPanel() {
-  if (!byId('mic-panel').hidden) {
-    cancelMicrophone()
+function toggleDictation() {
+  if (microphone?.recognition) {
+    stopMicrophone()
     return
   }
-  byId('mic-panel').hidden = false
-  byId('mic-toggle').setAttribute('aria-expanded', 'true')
-  renderMic(
-    speechSupport
-      ? 'Dikte ya da kayıt seçebilirsin.'
-      : 'Bu tarayıcıda dikte yok. Ses kaydını dosya olarak ekleyebilirsin.',
-  )
-}
-
-function startDictation() {
-  if (!speechSupport || microphone) return
+  if (microphone) return
+  if (!speechSupport) {
+    renderMic('Bu tarayıcıda dikte desteklenmiyor.')
+    return
+  }
   const projectId = activeProject
   const draft = drafts.get(projectId)
+  if (!draft) return
+  const baseText = byId('prompt').value.trimEnd()
   const recognition = new speechSupport()
-  const session = { recognition, text: '', message: '' }
+  const session = { recognition, baseText, finalText: '', message: '' }
   recognition.lang = 'tr-TR'
   recognition.continuous = true
-  recognition.interimResults = false
+  recognition.interimResults = true
   microphone = session
   recognition.onresult = (event) => {
     if (microphone !== session || activeProject !== projectId) return
-    const text = Array.from(event.results)
-      .slice(event.resultIndex)
-      .filter((result) => result.isFinal)
-      .map((result) => result[0].transcript.trim())
-      .join(' ')
-    if (!text) return
-    session.text += text
-    draft.text = [byId('prompt').value.trimEnd(), text]
+    let finalChunk = ''
+    let interimChunk = ''
+    for (let i = 0; i < event.results.length; i++) {
+      const piece = event.results[i][0].transcript.trim()
+      if (!piece) continue
+      if (event.results[i].isFinal)
+        finalChunk += (finalChunk ? ' ' : '') + piece
+      else interimChunk += (interimChunk ? ' ' : '') + piece
+    }
+    session.finalText = finalChunk
+    const combined = [session.baseText, finalChunk, interimChunk]
       .filter(Boolean)
       .join(' ')
-    byId('prompt').value = draft.text
+    draft.text = combined
+    byId('prompt').value = combined
+    autoSizePrompt()
+    updateComposer()
   }
-  recognition.onerror = () => {
+  recognition.onerror = (event) => {
     session.message =
-      'Dikte kullanılamadı. Mikrofon iznini kontrol et veya ses kaydını dene.'
+      event.error === 'not-allowed'
+        ? 'Mikrofon izni reddedildi.'
+        : 'Dikte durduruldu.'
     if (microphone === session) renderMic(session.message)
   }
   recognition.onend = () => {
     if (microphone !== session) return
     microphone = undefined
-    renderMic(
-      session.message ||
-        (session.text ? 'Dikte isteğine eklendi.' : 'Dikte durdu.'),
-    )
+    if (session.finalText) {
+      draft.text = [session.baseText, session.finalText]
+        .filter(Boolean)
+        .join(' ')
+      byId('prompt').value = draft.text
+      autoSizePrompt()
+    }
+    renderMic(session.message || '')
     byId('prompt').focus()
   }
   try {
     recognition.start()
-    renderMic('Türkçe dikte dinliyor…')
-    byId('stop-mic').focus()
+    renderMic('Dinliyor…')
   } catch {
     microphone = undefined
-    renderMic('Dikte başlatılamadı. Ses kaydını deneyebilirsin.')
+    renderMic('Dikte başlatılamadı.')
   }
 }
 
@@ -811,10 +858,10 @@ async function startRecording() {
     !window.MediaRecorder
   )
     return
+  dropRecording()
   const session = { chunks: [], bytes: 0, tooLarge: false, error: '' }
   microphone = session
-  renderMic('Mikrofon izni bekleniyor…')
-  byId('stop-mic').focus()
+  renderMic('Mikrofon hazırlanıyor…')
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     if (microphone !== session) {
@@ -840,10 +887,11 @@ async function startRecording() {
       } else session.chunks.push(data)
     }
     recorder.onerror = () => {
-      session.error = 'Ses kaydedilemedi. Mikrofonunu kontrol et.'
+      session.error = 'Ses kaydedilemedi.'
       if (recorder.state === 'recording') recorder.stop()
     }
     recorder.onstop = () => {
+      clearInterval(clipTimer)
       stream.getTracks().forEach((track) => track.stop())
       if (microphone !== session) return
       microphone = undefined
@@ -851,20 +899,23 @@ async function startRecording() {
         renderMic(
           session.error ||
             (session.tooLarge
-              ? 'Kayıt 5 MB sınırını aştı. Daha kısa bir kayıt deneyebilirsin.'
-              : 'Kayıt boş. Yeniden kaydetmeyi dene.'),
+              ? 'Kayıt 5 MB sınırını aştı.'
+              : 'Kayıt boş.'),
         )
-        byId('start-recording').focus()
         return
       }
       const type =
-        recorder.mimeType.split(';')[0] ||
-        session.chunks[0].type ||
-        'audio/webm'
+        (recorder.mimeType || session.chunks[0]?.type || 'audio/webm')
+          .split(';')[0]
+          .trim()
+          .toLowerCase()
       const extension =
-        { 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/webm': 'webm' }[
-          type
-        ] || 'audio'
+        {
+          'audio/mp4': 'm4a',
+          'audio/ogg': 'ogg',
+          'audio/webm': 'webm',
+          'audio/wav': 'wav',
+        }[type] || 'webm'
       const name =
         'ses-kaydi-' +
         new Date().toISOString().replace(/[:.]/g, '-') +
@@ -872,26 +923,33 @@ async function startRecording() {
         extension
       const file = new File(session.chunks, name, { type })
       recorded = { file, url: URL.createObjectURL(file) }
-      renderMic('Kaydın hazır. Dinleyip isteğine ekleyebilirsin.')
+      renderMic('')
       byId('attach-recording').focus()
     }
+    const started = performance.now()
+    byId('clip-time').textContent = '00:00'
+    clipTimer = setInterval(() => {
+      const secs = Math.floor((performance.now() - started) / 1000)
+      byId('clip-time').textContent =
+        String(Math.floor(secs / 60)).padStart(2, '0') +
+        ':' +
+        String(secs % 60).padStart(2, '0')
+    }, 250)
     recorder.start(500)
-    renderMic('Ses kaydediliyor…')
+    renderMic('')
+    byId('stop-mic').focus()
   } catch {
+    clearInterval(clipTimer)
     session.stream?.getTracks().forEach((track) => track.stop())
     if (microphone === session) {
       microphone = undefined
-      renderMic(
-        'Mikrofon açılamadı. Tarayıcı izinlerini ve ses girişini kontrol et.',
-      )
-      byId('start-recording').focus()
+      renderMic('Mikrofon açılamadı.')
     }
   }
 }
 
 function stopMicrophone() {
   if (microphone?.recognition) {
-    renderMic('Dikte tamamlanıyor…')
     try {
       microphone.recognition.stop()
     } catch {
@@ -904,8 +962,7 @@ function stopMicrophone() {
     return
   }
   microphone = undefined
-  renderMic('Kayıt başlatılmadı.')
-  byId('start-recording').focus()
+  renderMic('')
 }
 
 function openProjectDialog() {
@@ -969,6 +1026,42 @@ byId('cancel-project').addEventListener('click', () =>
 byId('project-dialog').addEventListener('cancel', (event) => {
   if (byId('create-project').disabled) event.preventDefault()
 })
+closeOnBackdrop(byId('project-dialog'))
+closeOnBackdrop(byId('media-dialog'))
+byId('close-media-dialog').addEventListener('click', () =>
+  byId('media-dialog').close(),
+)
+byId('media-dialog').addEventListener('close', () => {
+  byId('media-dialog-body')
+    .querySelectorAll('audio, video')
+    .forEach((m) => {
+      m.pause()
+      m.removeAttribute('src')
+      m.load()
+    })
+  byId('media-dialog-body').replaceChildren()
+})
+document.addEventListener('click', (event) => {
+  const settings = byId('model-settings')
+  if (settings.open && !settings.contains(event.target)) settings.open = false
+})
+byId('shutdown-button').addEventListener('click', async () => {
+  const btn = byId('shutdown-button')
+  btn.disabled = true
+  try {
+    clearTimeout(pollTimer)
+    cancelMicrophone()
+    await request('/api/shutdown', { method: 'POST' })
+    showScreen('login')
+    byId('model-settings').hidden = true
+    btn.hidden = true
+    notice('Medya Stüdyosu kapatıldı. Bu sekmeyi kapatabilirsiniz.')
+    window.close()
+  } catch (error) {
+    btn.disabled = false
+    notice(friendlyError(error))
+  }
+})
 byId('project-name').addEventListener('input', () =>
   byId('project-name').setCustomValidity(''),
 )
@@ -990,7 +1083,14 @@ byId('prompt').addEventListener('input', () => {
   if (!draft) return
   draft.text = byId('prompt').value
   draft.status = ''
+  autoSizePrompt()
   updateComposer()
+})
+byId('prompt').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault()
+    if (!byId('send').disabled) byId('composer').requestSubmit()
+  }
 })
 byId('composer').addEventListener('submit', sendPrompt)
 byId('add-files').addEventListener('click', () => byId('file-input').click())
@@ -998,24 +1098,19 @@ byId('file-input').addEventListener('change', () => {
   addFiles(byId('file-input').files)
   byId('file-input').value = ''
 })
-byId('mic-toggle').addEventListener('click', toggleMicPanel)
-byId('mic-close').addEventListener('click', () => {
-  cancelMicrophone()
-  byId('mic-toggle').focus()
-})
-byId('start-dictation').addEventListener('click', startDictation)
+byId('mic-dictate').addEventListener('click', toggleDictation)
 byId('start-recording').addEventListener('click', startRecording)
 byId('stop-mic').addEventListener('click', stopMicrophone)
 byId('attach-recording').addEventListener('click', () => {
   if (!recorded) return
   if (!addFiles([recorded.file])) return
   cancelMicrophone()
-  byId('mic-toggle').focus()
+  byId('prompt').focus()
 })
 byId('discard-recording').addEventListener('click', () => {
   dropRecording()
-  renderMic('Kayıt silindi.')
-  byId('start-recording').focus()
+  renderMic('')
+  byId('prompt').focus()
 })
 window.addEventListener('pagehide', () => {
   cancelMicrophone()

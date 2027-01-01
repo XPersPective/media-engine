@@ -40,6 +40,7 @@ export async function startStudio({
   directory = home,
   provider = callProvider,
   discover = options,
+  onShutdown,
 } = {}) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 })
   const token = randomBytes(32).toString('hex')
@@ -159,6 +160,14 @@ export async function startStudio({
             value: discover(workspace),
           }
         return json({ ...(await cachedOptions.value), projects: projectList() })
+      }
+      if (req.method === 'POST' && route === '/api/shutdown') {
+        json({ ok: true })
+        setTimeout(async () => {
+          await close()
+          if (onShutdown) onShutdown()
+        }, 80)
+        return
       }
       if (req.method === 'POST' && route === '/api/projects') {
         const { name } = await jsonBody(
@@ -339,6 +348,7 @@ if (
 ) {
   const app = await startStudio({
     port: Number(process.env.STUDIO_PORT || 4184),
+    onShutdown: () => process.exit(0),
   })
   const launcher = path.join(home, 'open.html')
   const url = app.base + '/#token=' + app.token

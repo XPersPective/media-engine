@@ -70,10 +70,15 @@ function download(label, url) {
   return link
 }
 
-function assetType(mime = '') {
-  if (mime.startsWith('image/')) return ['photo', 'Görsel']
-  if (mime.startsWith('video/')) return ['video', 'Video']
-  if (mime.startsWith('audio/')) return ['audio', 'Ses']
+function assetType(mime = '', name = '') {
+  const m = String(mime || '').toLowerCase()
+  const ext = String(name || '').toLowerCase().split('.').pop()
+  if (m.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext))
+    return ['photo', 'Görsel']
+  if (m.startsWith('video/') || ['mp4', 'mov', 'mkv', 'm4v'].includes(ext))
+    return ['video', 'Video']
+  if (m.startsWith('audio/') || ['wav', 'mp3', 'ogg', 'm4a', 'flac', 'aac', 'webm'].includes(ext))
+    return ['audio', 'Ses']
   return ['file', 'Dosya']
 }
 
@@ -87,7 +92,7 @@ function formatSize(bytes) {
 }
 
 function assetMeta(asset) {
-  return [assetType(asset.mime)[1], formatSize(asset.size)]
+  return [assetType(asset.mime, asset.name)[1], formatSize(asset.size)]
     .filter(Boolean)
     .join(' · ')
 }
@@ -174,7 +179,7 @@ function previewAsset(asset) {
       (asset.metadata?.adapter ? ' · ' + asset.metadata.adapter : ''),
   )
   const body = byId('detail-body')
-  const [type] = assetType(asset.mime)
+  const [type] = assetType(asset.mime, asset.name)
   const url = localUrl(asset.url)
   if (!url) {
     body.append(node('p', 'feedback', 'Bu dosyanın bağlantısı kullanılamıyor.'))
@@ -185,14 +190,7 @@ function previewAsset(asset) {
   if (type === 'photo') {
     media = node('img')
     media.alt = asset.name
-  } else if (type === 'video' || type === 'audio') {
-    media = node(type)
-    media.controls = true
-    media.preload = 'metadata'
-    media.setAttribute('aria-label', asset.name)
-    if (type === 'video') media.playsInline = true
-  }
-  if (media) {
+    media.src = url
     media.addEventListener(
       'error',
       () => {
@@ -200,7 +198,28 @@ function previewAsset(asset) {
           node(
             'p',
             'feedback',
-            'Önizleme açılamadı. Dosyayı indirerek açabilirsin.',
+            'Görsel açılamadı. Dosyayı indirerek açabilirsin.',
+          ),
+        )
+      },
+      { once: true },
+    )
+    body.append(media)
+  } else if (type === 'video') {
+    media = node('video')
+    media.controls = true
+    media.autoplay = true
+    media.playsInline = true
+    media.preload = 'auto'
+    media.setAttribute('aria-label', asset.name)
+    media.addEventListener(
+      'error',
+      () => {
+        media.replaceWith(
+          node(
+            'p',
+            'feedback',
+            'Video oynatılamadı. Dosyayı indirerek açabilirsin.',
           ),
         )
       },
@@ -208,6 +227,40 @@ function previewAsset(asset) {
     )
     media.src = url
     body.append(media)
+    media.play().catch(() => {})
+  } else if (type === 'audio') {
+    const card = node('div', 'audio-player-card')
+    const info = node('div', 'audio-player-info')
+    info.append(
+      icon('audio'),
+      node('div', '', ''),
+    )
+    info.lastChild.append(
+      node('strong', '', asset.name),
+      node('p', 'asset-meta', assetMeta(asset)),
+    )
+    media = node('audio')
+    media.controls = true
+    media.autoplay = true
+    media.preload = 'auto'
+    media.setAttribute('aria-label', asset.name)
+    media.addEventListener(
+      'error',
+      () => {
+        media.replaceWith(
+          node(
+            'p',
+            'feedback',
+            'Ses oynatılamadı. Dosyayı indirerek açabilirsin.',
+          ),
+        )
+      },
+      { once: true },
+    )
+    media.src = url
+    card.append(info, media)
+    body.append(card)
+    media.play().catch(() => {})
   } else {
     body.append(
       node('p', 'feedback', 'Bu dosyayı indirdikten sonra açabilirsin.'),
@@ -258,7 +311,7 @@ function renderGallery(assets) {
         const card = button('', '', 'asset-card', () => previewAsset(asset))
         card.dataset.focusKey = asset.jobId + '/' + asset.id
         const thumbnail = node('span', 'asset-image')
-        const [type] = assetType(asset.mime)
+        const [type] = assetType(asset.mime, asset.name)
         const url = localUrl(asset.url)
         if (type === 'photo' && url) {
           const image = node('img')
@@ -270,6 +323,20 @@ function renderGallery(assets) {
           })
           image.src = url
           thumbnail.append(image)
+        } else if (type === 'video' && url) {
+          const vid = node('video')
+          vid.muted = true
+          vid.playsInline = true
+          vid.preload = 'metadata'
+          vid.src = url + '#t=0.1'
+          vid.addEventListener('error', () => vid.remove(), { once: true })
+          const badge = node('span', 'media-badge')
+          badge.append(icon('video'))
+          thumbnail.append(vid, badge)
+        } else if (type === 'audio') {
+          const badge = node('span', 'audio-thumb')
+          badge.append(icon('audio'), node('span', '', 'Dinle'))
+          thumbnail.append(badge)
         } else {
           thumbnail.append(icon(type))
         }
@@ -300,7 +367,7 @@ function renderInputs(inputs) {
     }
     section.replaceChildren(
       ...inputs.map((asset) => {
-        const row = button('', assetType(asset.mime)[0], 'file-row', () =>
+        const row = button('', assetType(asset.mime, asset.name)[0], 'file-row', () =>
           previewAsset(asset),
         )
         row.dataset.focusKey = asset.id
@@ -692,9 +759,47 @@ byId('navigation').addEventListener('click', (event) => {
   if (control) showPage(control.dataset.page)
 })
 
-byId('detail-dialog').addEventListener('close', () => {
+const detailDialog = byId('detail-dialog')
+detailDialog.addEventListener('close', () => {
   detailVersion++
+  byId('detail-body')
+    .querySelectorAll('audio, video')
+    .forEach((m) => {
+      m.pause()
+      m.removeAttribute('src')
+      m.load()
+    })
   byId('detail-body').replaceChildren()
+})
+detailDialog.addEventListener('click', (event) => {
+  if (event.target !== detailDialog || (!event.clientX && !event.clientY)) return
+  const rect = detailDialog.getBoundingClientRect()
+  const inside =
+    event.clientX >= rect.left &&
+    event.clientX <= rect.right &&
+    event.clientY >= rect.top &&
+    event.clientY <= rect.bottom
+  if (!inside) detailDialog.close()
+})
+
+let pollTimer
+byId('shutdown-button').addEventListener('click', async () => {
+  const btn = byId('shutdown-button')
+  if (btn.getAttribute('aria-disabled') === 'true') return
+  btn.setAttribute('aria-disabled', 'true')
+  try {
+    clearInterval(pollTimer)
+    await jsonRequest('/api/shutdown', { method: 'POST' })
+    setConnection('offline', 'Kapatıldı')
+    openDetail('Media Engine kapatıldı')
+    byId('detail-body').append(
+      node('p', 'feedback', 'Motor güvenli şekilde kapatıldı. Bu sekmeyi kapatabilirsiniz.'),
+    )
+    window.close()
+  } catch (error) {
+    btn.removeAttribute('aria-disabled')
+    inputStatus('Kapatılamadı: ' + describe(error), 'error')
+  }
 })
 
 byId('file-button').addEventListener('click', () => {
@@ -716,4 +821,4 @@ byId('discard-record').addEventListener('click', () => {
 })
 
 void refreshState()
-setInterval(refreshState, 2500)
+pollTimer = setInterval(refreshState, 2500)
