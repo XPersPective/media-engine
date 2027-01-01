@@ -219,11 +219,18 @@ function selectProject(id) {
   showScreen(id ? 'studio' : 'welcome')
   if (!id) return
   if (!drafts.has(id))
-    drafts.set(id, { text: '', files: [], status: '', sending: false })
+    drafts.set(id, {
+      text: '',
+      files: [],
+      status: '',
+      sending: false,
+      pending: null,
+    })
   byId('prompt').value = drafts.get(id).text
+  autoSizePrompt()
   byId('messages').replaceChildren()
   byId('jobs').replaceChildren()
-  byId('history').hidden = true
+  byId('history').hidden = !drafts.get(id).pending
   byId('intro').hidden = true
   updateComposer()
   void refreshProject(id)
@@ -390,10 +397,14 @@ const statusLabels = {
   cancelled: 'İptal edildi',
 }
 
-function renderHistory(details) {
-  byId('history').hidden = !details.messages.length && !details.jobs.length
-  byId('intro').hidden = !byId('history').hidden
-  const messageSignature = JSON.stringify(details.messages)
+function renderHistory(details, scroll = false) {
+  const draft = drafts.get(details.id)
+  const pending = draft?.pending || null
+  const hasContent =
+    details.messages.length > 0 || details.jobs.length > 0 || !!pending
+  byId('history').hidden = !hasContent
+  byId('intro').hidden = hasContent
+  const messageSignature = JSON.stringify([details.messages, pending])
   if (messageSignature !== historySignature?.messages) {
     const messages = details.messages.map((message) => {
       const entry = node(
@@ -409,7 +420,29 @@ function renderHistory(details) {
       if (message.plan) entry.append(renderPlan(message, details.id))
       return entry
     })
+    if (pending) {
+      const userEntry = node('article', 'message user')
+      userEntry.append(node('p', 'message-author', 'Sen'))
+      if (pending.text)
+        userEntry.append(node('p', 'message-text', pending.text))
+      if (pending.fileNames?.length) {
+        const chips = node('p', 'meta', 'Ekler: ' + pending.fileNames.join(', '))
+        userEntry.append(chips)
+      }
+      const waitEntry = node('article', 'message assistant pending')
+      waitEntry.append(node('p', 'message-author', 'Stüdyo'))
+      const line = node('p', 'thinking-line')
+      const dots = node('span', 'thinking-dots')
+      dots.setAttribute('aria-hidden', 'true')
+      dots.append(node('span'), node('span'), node('span'))
+      line.append(dots, node('span', '', pending.phase || 'Yanıt hazırlanıyor…'))
+      waitEntry.append(line)
+      messages.push(userEntry, waitEntry)
+    }
     byId('messages').replaceChildren(...messages)
+    if (scroll && messages.length) {
+      messages.at(-1).scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
   }
   const jobsSignature = JSON.stringify(details.jobs)
   if (jobsSignature !== historySignature?.jobs)
@@ -677,8 +710,10 @@ async function sendPrompt(event) {
     )
     return
   }
+  const outgoingText = draft.text.trim()
+  const outgoingFiles = [...draft.files]
   const chat = {
-    text: draft.text.trim(),
+    text: outgoingText,
     provider: provider.id,
     model: config.model.trim(),
     apiKey: apiProviders.has(provider.id) ? config.key.trim() : '',
@@ -686,14 +721,25 @@ async function sendPrompt(event) {
     freeOnly: byId('free-only').checked,
   }
   draft.sending = true
-  draft.status = draft.files.length
-    ? 'Ekler hazırlanıyor…'
-    : 'Stüdyo yanıtı bekleniyor…'
+  draft.text = ''
+  draft.files = []
+  draft.status = ''
+  draft.pending = {
+    text: outgoingText,
+    fileNames: outgoingFiles.map((f) => f.local.name),
+    phase: outgoingFiles.length ? 'Ekler hazırlanıyor…' : 'Yanıt hazırlanıyor…',
+  }
+  byId('prompt').value = ''
+  autoSizePrompt()
   updateComposer()
   byId('model-settings').open = false
   cancelMicrophone()
+  renderHistory(
+    currentDetails || { id: projectId, messages: [], jobs: [] },
+    true,
+  )
   try {
-    for (const file of draft.files) {
+    for (const file of outgoingFiles) {
       if (!file.asset) {
         const response = await request(
           pathFor(projectId) +
@@ -710,21 +756,32 @@ async function sendPrompt(event) {
         file.asset = await response.json()
       }
     }
-    chat.attachments = draft.files.map(({ asset }) => asset.id)
-    draft.status = 'Stüdyo yanıtı bekleniyor…'
-    if (activeProject === projectId) updateComposer()
+    chat.attachments = outgoingFiles.map(({ asset }) => asset.id)
+    if (draft.pending) draft.pending.phase = 'Yanıt hazırlanıyor…'
+    if (activeProject === projectId) {
+      renderHistory(
+        currentDetails || { id: projectId, messages: [], jobs: [] },
+        true,
+      )
+    }
     await json(pathFor(projectId) + '/chat', chat)
-    draft.text = ''
-    draft.files = []
+    draft.pending = null
     draft.status = ''
     if (activeProject === projectId) {
-      byId('prompt').value = ''
+      await refreshProject(projectId)
+      const last = byId('messages').lastElementChild
+      if (last) last.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    }
+  } catch (error) {
+    draft.pending = null
+    draft.text = outgoingText
+    draft.files = outgoingFiles
+    draft.status = friendlyError(error)
+    if (activeProject === projectId) {
+      byId('prompt').value = draft.text
       autoSizePrompt()
       await refreshProject(projectId)
     }
-  } catch (error) {
-    draft.status = friendlyError(error)
-    if (activeProject === projectId) await refreshProject(projectId)
   } finally {
     draft.sending = false
     if (activeProject === projectId) updateComposer()
