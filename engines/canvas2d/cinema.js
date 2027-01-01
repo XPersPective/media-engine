@@ -236,16 +236,17 @@
     const cycle = opts.phase !== undefined ? opts.phase : ((worldX - originX) * facing / Math.max(1, stride));
 
     const paw = (anchorOffX, phaseShift) => {
-      const f = bipedFootAt(cycle + phaseShift, { stride: stride * moving, clearance: 11 * scale, duty: 0.66 });
+      // Keep stride unscaled inside bipedFootAt so decelerating paws never slide.
+      const f = bipedFootAt(cycle + phaseShift, { stride, clearance: 11 * scale, duty: 0.66 });
       const wx = worldX + anchorOffX * facing + f.relX * facing * moving;
       const gy = groundFn(wx);
       return { x: wx, y: gy - f.liftY * moving, groundY: gy, angle: f.footAngle * facing * moving, contact: mixN(1, f.contact, moving) };
     };
 
-    const frontNear = paw( bodyLen * 0.44, 0.75);
-    const frontFar  = paw( bodyLen * 0.40, 0.25);
-    const backNear  = paw(-bodyLen * 0.44, 0.50);
-    const backFar   = paw(-bodyLen * 0.48, 0.00);
+    const frontNear = paw( bodyLen * 0.45, 0.75);
+    const frontFar  = paw( bodyLen * 0.28, 0.25);
+    const backNear  = paw(-bodyLen * 0.45, 0.50);
+    const backFar   = paw(-bodyLen * 0.29, 0.00);
 
     const w = TAU * cycle;
     const gy = groundFn(worldX);
@@ -1008,8 +1009,9 @@
     ctx.ellipse(gait.worldX, gait.groundY + 2 * sc, 56 * sc, 8 * sc, 0, 0, TAU);
     ctx.fill();
 
-    const drawLeg = (hipPt, pawPt, col, isFront, sd) => {
-      // Single continuous organic canine leg silhouette (eliminates robotic knee hinge seam)
+    const drawLeg = (hipPt, pawPt, col, isFront, sd, isNear = false) => {
+      // Single continuous organic canine leg silhouette.
+      // Near legs omit the top ink border so shoulder/haunch melt seamlessly into the torso.
       const mid = [
         (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -7 : 10) * f * sc,
         (hipPt[1] + pawPt.y) * 0.5 - 1 * sc,
@@ -1035,11 +1037,40 @@
         [pawPt.x - rAnk * f, pawPt.y - 5.5 * sc],
         [mid[0] - rMid * f, mid[1] + 1 * sc],
       ];
-      paintMass(ctx, legPts, col, { seed: sd, lightDir, inkWidth: 0.9, hatchAlpha: 0.14, wobAmp: 0.28, corner: 1.6 });
+      paintMass(ctx, legPts, col, {
+        seed: sd, lightDir, inkWidth: isNear ? 0 : 0.75,
+        hatchAlpha: 0.14, wobAmp: 0.28, corner: 1.6,
+      });
+      if (isNear) {
+        // Ink only the lower outer leg & paw (below torso belly) — never a horizontal cut across shoulder/hip!
+        const lowerOutline = [
+          [hipPt[0] + rTop * 0.72 * f, hipPt[1] + 10 * sc],
+          [mid[0] + rMid * f, mid[1]],
+          [pawPt.x + (rAnk + 1.2 * sc) * f, pawPt.y - 5.5 * sc],
+          [pawPt.x + 10.5 * f * sc, pawPt.y - 2.5 * sc],
+          [pawPt.x + 11.0 * f * sc, pawPt.y],
+          [pawPt.x - 5.5 * f * sc, pawPt.y],
+          [pawPt.x - rAnk * f, pawPt.y - 5.5 * sc],
+          [mid[0] - rMid * f, mid[1] + 1 * sc],
+          [hipPt[0] - rTop * 0.70 * f, hipPt[1] + 10 * sc],
+        ];
+        ctx.save();
+        ctx.strokeStyle = colorMix(col, '#101214', 0.66);
+        ctx.lineWidth = 1.05;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha *= 0.78;
+        ctx.beginPath();
+        lowerOutline.forEach((pt, idx) => (idx ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])));
+        ctx.stroke();
+        ctx.restore();
+      }
     };
 
-    drawLeg(gait.haunch, gait.backFar, darkCoat, false, seed + 1);
-    drawLeg(gait.shoulder, gait.frontFar, darkCoat, true, seed + 5);
+    const farHaunch = [gait.haunch[0] + 6 * f * sc, gait.haunch[1] + 2 * sc];
+    const farShoulder = [gait.shoulder[0] - 8 * f * sc, gait.shoulder[1] + 2 * sc];
+    drawLeg(farHaunch, gait.backFar, darkCoat, false, seed + 1, false);
+    drawLeg(farShoulder, gait.frontFar, darkCoat, true, seed + 5, false);
 
     // Bushy organic swaying tail with soft pale tip
     const hx = gait.haunch[0], hy = gait.haunch[1] + breath * 0.4;
@@ -1096,7 +1127,7 @@
       });
     }
 
-    // Soft silver chest ruff anchored cleanly into chest/neck/shoulder
+    // Soft silver chest ruff blended seamlessly into chest/neck/shoulder (no hard cutout border)
     const ruffPts = [
       [sx - 4 * f * sc, sy - 18 * sc],
       [sx + 10 * f * sc, sy - 20 * sc],
@@ -1106,10 +1137,10 @@
       [sx - 3 * f * sc, sy + 14 * sc],
       [sx - 8 * f * sc, sy - 2 * sc],
     ];
-    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0.9, hatchAlpha: 0.14, corner: 1.8 });
+    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0, hatchAlpha: 0.10, corner: 1.8 });
 
-    drawLeg(gait.haunch, gait.backNear, color, false, seed + 20);
-    drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25);
+    drawLeg(gait.haunch, gait.backNear, color, false, seed + 20, true);
+    drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25, true);
 
     // Subtle dry-brush fur strokes bridging shoulder & haunch into the torso
     // (no solid oval patch that creates a dark shading ring)
