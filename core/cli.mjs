@@ -55,8 +55,7 @@ try {
       console.error(id)
       const result = await wait(id)
       show(result)
-      if (result.status !== 'done') process.exitCode = 1
-      break
+      process.exit(result.status === 'done' ? 0 : 1)
     }
     case 'get':
       fs.copyFileSync(location(asset(a)), b, fs.constants.COPYFILE_EXCL)

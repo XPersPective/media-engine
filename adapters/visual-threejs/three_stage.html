@@ -2,17 +2,18 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Media Engine · Modular Three.js & Hybrid 2.5D Stage</title>
+<title>Media Engine · Modular Three.js & Hybrid 2.5D Cinema Stage v2</title>
 <style>
   html, body { margin: 0; background: #000; overflow: hidden; }
   #gl, #ov { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
-  #char-raw { display: none; }
+  #char-raw, #comp { display: none; }
 </style>
 </head>
 <body>
 <canvas id="gl" width="1280" height="720"></canvas>
 <canvas id="ov" width="1280" height="720"></canvas>
 <canvas id="char-raw" width="1280" height="720"></canvas>
+<canvas id="comp" width="1280" height="720"></canvas>
 
 <script src="engines/core.js"></script>
 <script src="engines/studio.js"></script>
@@ -34,21 +35,51 @@ const M = sceneCfg.mood || {};
 const WORLD = sceneCfg.world || { preset: 'street_rain' };
 const LIPSYNC = sceneCfg._lipsync || { tracks: {}, envelopes: {}, lines: [] };
 
-// Expose audio-gated viseme tracks globally so CharStage/CharSpeech reads them automatically!
 globalThis.CharTracks = Object.assign({}, globalThis.CharTracks || {}, LIPSYNC.tracks || {});
 
-// Mount CharPainted (supports custom `scene.people` + biomechanical G2 walk + audio-synced viseme lip-sync!)
 const charCanvas = document.getElementById('char-raw');
 charCanvas.width = W; charCanvas.height = H;
-const scriptText = sceneCfg.actors.script.join('\n');
+const compCanvas = document.getElementById('comp');
+compCanvas.width = W; compCanvas.height = H;
+const compCtx = compCanvas.getContext('2d');
+
 const stage = sceneCfg.actors.stage || {};
-const charFilm = CharPainted.film(scriptText, {
-  width: W, height: H,
-  background: 'none',
-  people: sceneCfg.people || {},
-  view: { zoom: stage.zoom || 195, at: stage.at ?? 700, ground: stage.ground || 610 }
+const zoomPx = stage.zoom || 195;
+const atPx = stage.at ?? 700;
+const groundPx = stage.ground || 610;
+const actorVisible = sceneCfg.actors.visible || {};
+const actorProps = sceneCfg.actorProps || {};
+
+// Compile ONE CharPainted film per declared actor so each actor supports:
+//   - Independent per-shot visibility (`actors.visible` + `shot.hideActors`)
+//   - Custom fairytale overlays (`actorProps`: fitted hood over head + swinging basket!)
+//   - Scene-aware lighting tinting!
+function splitActorScripts(lines) {
+  const filmLine = lines.find(l => /^\s*film\b/.test(l)) || `film "Scene" ${DUR}s`;
+  const actors = [];
+  for (const l of lines) {
+    const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(l);
+    if (m) actors.push({ name: m[1], decl: l, cmds: [] });
+  }
+  const byName = new Map(actors.map(a => [a.name, a]));
+  for (const l of lines) {
+    const m = /^\s*\d+(?:\.\d+)?\s+([A-Za-z][\w-]*)\s*:/.exec(l);
+    if (m && byName.has(m[1])) byName.get(m[1]).cmds.push(l);
+  }
+  return actors.map(a => ({ name: a.name, script: [filmLine, a.decl, ...a.cmds].join('\n') }));
+}
+
+const actorEntries = splitActorScripts(sceneCfg.actors.script || []).map(entry => {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const film = CharPainted.film(entry.script, {
+    width: W, height: H,
+    background: 'none',
+    people: sceneCfg.people || {},
+    view: { zoom: zoomPx, at: atPx, ground: groundPx },
+  });
+  return { name: entry.name, canvas: c, film };
 });
-window.CHAR_PROBLEMS = charFilm.problems || [];
+window.CHAR_PROBLEMS = actorEntries.flatMap(e => e.film.problems || []);
 
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const lerp = (a, b, k) => a + (b - a) * k;
@@ -68,7 +99,58 @@ function lightningAt(t) {
   return Math.max(p1, p2);
 }
 
-// ---------- Painterly Canvas 2D Creature Renderer (Wolf / Bird / Deer) ----------
+function isActorVisible(name, t, sh) {
+  if (sh?.hideActors?.includes(name)) return false;
+  const range = actorVisible[name];
+  if (range && (t < range[0] - 0.001 || t > range[1] + 0.001)) return false;
+  return true;
+}
+
+// Convert CharPainted joint (in metres) to pixel coordinates on charCanvas
+function jointToPx(j, pt) {
+  const atM = atPx / 300;
+  const cx = W * 0.5 + (j.x - atM) * zoomPx;
+  return [cx + pt[0] * zoomPx, groundPx - pt[1] * zoomPx];
+}
+
+function drawActorPropsOverlay(ctx, entry, t) {
+  const props = actorProps[entry.name];
+  if (!props) return;
+  const j = entry.film.joints(entry.name, t);
+  if (!j) return;
+  const sc = (j.size?.head || 0.22) * zoomPx / 42;
+  const facing = j.turn >= 0 ? 1 : -1;
+
+  // Fitted fairytale hood over head!
+  if (props.hoodColor && j.head) {
+    const [hx, hy] = jointToPx(j, j.head);
+    ctx.save();
+    ctx.translate(hx, hy);
+    const s = Math.max(0.65, sc);
+    const pts = [
+      [-22 * s, 14 * s], [-26 * s, -12 * s], [-10 * s, -30 * s],
+      [10 * s, -28 * s], [20 * s, -14 * s], [10 * s, -19 * s],
+      [-7 * s, -15 * s], [-13 * s, 7 * s], [-2 * s, 18 * s], [-16 * s, 21 * s],
+    ];
+    Cinema.paint.mass(ctx, pts, props.hoodColor, { seed: 801, rimColor: '#ffd9b0', hatchAlpha: 0.22, inkWidth: 1.4 });
+    ctx.restore();
+  }
+  // Swinging wicker basket in near wrist!
+  if (props.basket && j.arms?.[0]?.wrist) {
+    const [wx, wy] = jointToPx(j, j.arms[0].wrist);
+    const s = Math.max(0.65, sc);
+    ctx.save();
+    ctx.translate(wx, wy + 2 * s);
+    ctx.rotate(Math.sin(t * 3.4) * 0.05);
+    ctx.strokeStyle = '#6e4522'; ctx.lineWidth = 2.6 * s;
+    ctx.beginPath(); ctx.arc(0, 8 * s, 11 * s, Math.PI, Math.PI * 2); ctx.stroke();
+    Cinema.paint.mass(ctx, [[-11 * s, 10 * s], [-5 * s, 3 * s], [6 * s, 3 * s], [11 * s, 10 * s]], '#e4aa5c', { seed: 810, inkWidth: 1.0 });
+    Cinema.paint.mass(ctx, [[-14 * s, 9 * s], [14 * s, 9 * s], [11 * s, 26 * s], [-11 * s, 26 * s]], '#9d6a3b', { seed: 811, hatchAlpha: 0.28, hatchGap: 4.5, inkWidth: 1.2 });
+    ctx.restore();
+  }
+}
+
+// ---------- Painterly Creatures (Wolf using Cinema.drawWolf — zero NaN!) ----------
 function evalCreatureKey(kf, t) {
   if (t <= kf[0].t) return kf[0];
   for (let i = 0; i < kf.length - 1; i++) {
@@ -77,7 +159,7 @@ function evalCreatureKey(kf, t) {
       const u = ease((t - a.t) / Math.max(0.001, b.t - a.t));
       return {
         x: lerp(a.x, b.x, u),
-        y: lerp(a.y ?? (stage.ground || 610), b.y ?? (stage.ground || 610), u),
+        y: lerp(a.y ?? groundPx, b.y ?? groundPx, u),
         facing: u < 0.5 ? (a.facing ?? -1) : (b.facing ?? a.facing ?? -1),
         alpha: lerp(a.alpha ?? 1, b.alpha ?? 1, u),
         scale: lerp(a.scale ?? 1, b.scale ?? 1, u),
@@ -98,174 +180,78 @@ function getTalkVisemeForActor(actorName, t) {
   return Cinema.visemeAt([], 0);
 }
 
-function drawPainterlyWolf(ctx, cr, st, t) {
-  if ((st.alpha ?? 1) <= 0.01) return;
-  const sc = (st.scale ?? 1) * (cr.scale ?? 1);
-  const f = st.facing ?? -1;
-  const groundY = st.y ?? (stage.ground || 610);
-  const vis = cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : { open: 0 };
-  const jawOpen = vis.open || 0;
-  const gait = Cinema.gaitQuadruped({
-    worldX: st.x, originX: cr.keyframes[0].x,
-    groundY: () => groundY, facing: f, scale: sc, moving: st.moving ?? 0,
-    bodyLen: 92, legLen: 54,
-  });
-
-  const coat = cr.color || '#3c434d';
-  const coatDark = '#222830';
-  const ruff = '#98a1ab';
-  const eyeCol = cr.eyeColor || '#f2b134';
-  const breath = Math.sin(t * 2.4) * 1.4 * sc;
-
-  ctx.save();
-  ctx.globalAlpha *= (st.alpha ?? 1);
-
-  // Soft cast shadow on ground
-  ctx.fillStyle = 'rgba(12,16,14,0.34)';
-  ctx.beginPath();
-  ctx.ellipse(st.x, groundY + 2 * sc, 58 * sc, 8 * sc, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const drawLeg = (hipPt, pawPt, col, isFront, seed) => {
-    const mid = [
-      (hipPt[0] + pawPt[0]) * 0.5 + (isFront ? -6 : 9) * f * sc,
-      (hipPt[1] + pawPt[1]) * 0.5 - 2 * sc,
-    ];
-    // Paw contact shadow
-    ctx.fillStyle = `rgba(10,14,12,${0.36 * pawPt.contact})`;
-    ctx.beginPath(); ctx.ellipse(pawPt.x, pawPt.groundY + 1, 9 * sc, 3 * sc, 0, 0, Math.PI * 2); ctx.fill();
-    Cinema.paint.limb(ctx, hipPt, mid, 9.5 * sc, 6.2 * sc, col, { seed, inkWidth: 1.3 });
-    Cinema.paint.limb(ctx, mid, [pawPt.x, pawPt.y - 3 * sc], 5.8 * sc, 4.2 * sc, col, { seed: seed + 1, inkWidth: 1.2 });
-    const pawPts = [
-      [pawPt.x - 5 * f * sc, pawPt.y - 5 * sc],
-      [pawPt.x + 8 * f * sc, pawPt.y - 4 * sc],
-      [pawPt.x + 10 * f * sc, pawPt.y],
-      [pawPt.x - 6 * f * sc, pawPt.y],
-    ];
-    Cinema.paint.mass(ctx, pawPts, col, { seed: seed + 2, inkWidth: 1.1, hatchAlpha: 0.1 });
-  };
-
-  // Far legs first
-  drawLeg(gait.haunch, gait.backFar, coatDark, false, 201);
-  drawLeg(gait.shoulder, gait.frontFar, coatDark, true, 205);
-
-  // Bushy tail with counterweight sway
-  const hx = gait.haunch[0], hy = gait.haunch[1] + breath * 0.5;
-  const tailPts = [
-    [hx - 4 * f * sc, hy - 8 * sc],
-    [hx - 36 * f * sc, hy + (6 + gait.tailSway * 16) * sc],
-    [hx - 62 * f * sc, hy + (22 + gait.tailSway * 26) * sc],
-    [hx - 46 * f * sc, hy + (28 + gait.tailSway * 22) * sc],
-    [hx - 14 * f * sc, hy + 8 * sc],
-  ];
-  Cinema.paint.mass(ctx, tailPts, coatDark, { seed: 210, inkWidth: 1.4, hatchAlpha: 0.22 });
-
-  // Torso (lean timber wolf ribcage + tucked belly)
-  const sx = gait.shoulder[0], sy = gait.shoulder[1] + breath;
-  const torsoPts = [
-    [hx - 12 * f * sc, hy - 14 * sc],
-    [(hx + sx) * 0.5, Math.min(hy, sy) - 21 * sc],
-    [sx + 14 * f * sc, sy - 20 * sc],
-    [sx + 18 * f * sc, sy + 12 * sc],
-    [(hx + sx) * 0.5, hy + 10 * sc],
-    [hx - 8 * f * sc, hy + 14 * sc],
-  ];
-  Cinema.paint.mass(ctx, torsoPts, coat, { seed: 212, inkWidth: 1.6, rimColor: '#98a6b5', hatchAlpha: 0.22 });
-
-  // Silver chest ruff
-  const ruffPts = [
-    [sx + 2 * f * sc, sy - 16 * sc],
-    [sx + 22 * f * sc, sy - 6 * sc],
-    [sx + 14 * f * sc, sy + 18 * sc],
-    [sx - 4 * f * sc, sy + 8 * sc],
-  ];
-  Cinema.paint.mass(ctx, ruffPts, ruff, { seed: 215, inkWidth: 1.1, hatchAlpha: 0.14 });
-
-  // Near legs
-  drawLeg(gait.haunch, gait.backNear, coat, false, 220);
-  drawLeg(gait.shoulder, gait.frontNear, coat, true, 225);
-
-  // Articulated Wolf Head + Speaking Jaw synced to audio viseme!
-  ctx.save();
-  ctx.translate(sx + 18 * f * sc, sy - 18 * sc);
-  ctx.scale(f * sc, sc);
-  ctx.rotate(-0.08 + Math.sin(t * 1.9) * 0.03 + jawOpen * 0.06);
-
-  // Back ear
-  Cinema.paint.mass(ctx, [[-4, -18], [4, -44], [14, -18]], coatDark, { seed: 230, inkWidth: 1.3 });
-  // Lower jaw (articulates naturally around jaw pivot [-2, 4]!)
-  ctx.save();
-  ctx.translate(-2, 4);
-  ctx.rotate(jawOpen * 0.44);
-  Cinema.paint.mass(ctx, [[0, -3], [36, -2], [32, 8], [4, 10], [-4, 4]], '#7e8894', { seed: 232, inkWidth: 1.3 });
-  if (jawOpen > 0.12) {
-    // Dark mouth interior & tongue + fangs
-    ctx.fillStyle = '#4e1d1c';
-    ctx.beginPath(); ctx.moveTo(4, -3); ctx.lineTo(31, -2); ctx.lineTo(25, -10 * jawOpen); ctx.lineTo(2, -6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f5eedc';
-    ctx.beginPath(); ctx.moveTo(26, -2); ctx.lineTo(28, -7); ctx.lineTo(30, -2); ctx.fill();
-  }
-  ctx.restore();
-
-  // Upper skull & tapered snout
-  const skullPts = [
-    [-20, 6], [-18, -16], [4, -22], [22, -12], [44, -4], [42, 4], [14, 5], [-4, 10],
-  ];
-  Cinema.paint.mass(ctx, skullPts, coat, { seed: 235, inkWidth: 1.5, rimColor: '#b3c0ce', hatchAlpha: 0.22 });
-  // Upper fang when talking
-  if (jawOpen > 0.12) {
-    ctx.fillStyle = '#f6f0e2';
-    ctx.beginPath(); ctx.moveTo(29, 4); ctx.lineTo(31, 10); ctx.lineTo(33, 4); ctx.fill();
-  }
-  // Wet black nose
-  ctx.fillStyle = '#15181c';
-  ctx.beginPath(); ctx.ellipse(43, -2, 4.6, 3.6, 0.15, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.beginPath(); ctx.arc(42, -3.2, 1.2, 0, Math.PI * 2); ctx.fill();
-  // Front ear with inner tuft
-  Cinema.paint.mass(ctx, [[-14, -14], [-8, -46], [5, -17]], coat, { seed: 238, inkWidth: 1.4 });
-  Cinema.paint.mass(ctx, [[-10, -18], [-7, -36], [0, -19]], '#6e6a6e', { seed: 239, inkWidth: 0 });
-  // Glowing amber predator eye
-  ctx.save();
-  ctx.fillStyle = 'rgba(255,190,64,0.35)';
-  ctx.beginPath(); ctx.arc(13, -9, 9, 0, Math.PI * 2); ctx.fill();
-  Cinema.paint.mass(ctx, [[6, -10], [13, -15], [21, -8], [13, -4]], eyeCol, { seed: 240, inkWidth: 1.2, hatchAlpha: 0 });
-  ctx.fillStyle = '#140e09';
-  ctx.beginPath(); ctx.ellipse(14, -9.5, 1.8, 3.4, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#fff9e6';
-  ctx.beginPath(); ctx.arc(12.2, -11, 1.1, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-
-  ctx.restore();
-  ctx.restore();
-}
-
 function drawCreatures(ctx, t) {
   for (const cr of sceneCfg.creatures || []) {
     const st = evalCreatureKey(cr.keyframes, t);
-    if (cr.kind === 'wolf') drawPainterlyWolf(ctx, cr, st, t);
+    if ((st.alpha ?? 1) <= 0.01) continue;
+    if (cr.kind === 'wolf') {
+      const sc = (st.scale ?? 1) * (cr.scale ?? 1);
+      const gy = st.y ?? groundPx;
+      const vis = cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : null;
+      const gait = Cinema.gaitQuadruped({
+        worldX: st.x, originX: cr.keyframes[0].x,
+        groundY: () => gy, facing: st.facing ?? -1, scale: sc, moving: st.moving ?? 0,
+        bodyLen: 94, legLen: 56,
+      });
+      Cinema.drawWolf(ctx, gait, {
+        t, color: cr.color || '#3b424d', eyeColor: cr.eyeColor || '#f4b538',
+        viseme: vis, alpha: st.alpha ?? 1,
+      });
+    }
   }
 }
 
-// Export-only mode (legacy transparent CharPainted PNGs)
+function composeActorsAndCreatures(t, sh, activePreset) {
+  const ctx = charCanvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  // Draw visible CharPainted actors with ground shadow + fairytale props
+  for (const entry of actorEntries) {
+    if (!isActorVisible(entry.name, t, sh)) continue;
+    entry.film.draw(entry.canvas, t);
+    // Subtle grounded contact shadow right under actor
+    const j = entry.film.joints(entry.name, t);
+    if (j) {
+      const [ax] = jointToPx(j, [0, 0]);
+      ctx.fillStyle = 'rgba(10,14,12,0.34)';
+      ctx.beginPath(); ctx.ellipse(ax, groundPx + 2, 34, 7, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.drawImage(entry.canvas, 0, 0);
+    drawActorPropsOverlay(ctx, entry, t);
+  }
+  drawCreatures(ctx, t);
+
+  // Subtle scene lighting integration on actors so twilight/night scenes never look like daytime stickers!
+  if (activePreset === 'twilight_cottage') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(26,38,68,0.28)');
+    g.addColorStop(0.65, 'rgba(60,46,38,0.12)');
+    g.addColorStop(1, 'rgba(255,186,92,0.26)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  } else if (activePreset === 'street_rain') {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(18,32,58,0.22)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
 if (MODE === 'export_char') {
   document.getElementById('gl').style.display = 'none';
   document.getElementById('ov').style.display = 'none';
   charCanvas.style.display = 'block';
   window.PIPELINE = {
     duration: DUR, fps: FPS,
-    renderAt(t) {
-      const ctx = charCanvas.getContext('2d');
-      ctx.clearRect(0, 0, W, H);
-      charFilm.draw(charCanvas, t);
-      drawCreatures(ctx, t);
-    },
-    framePNG() { return charCanvas.toDataURL('image/png').split(',')[1]; }
+    renderAt(t) { composeActorsAndCreatures(t, shotAt(t), WORLD.preset); },
+    framePNG() { return charCanvas.toDataURL('image/png').split(',')[1]; },
   };
   window.PIPELINE.renderAt(0);
   window.PIPELINE_READY = true;
 } else {
-  // Modular Three.js 3D & Hybrid 2.5D Stage
   const glC = document.getElementById('gl'); glC.width = W; glC.height = H;
   const ovC = document.getElementById('ov'); ovC.width = W; ovC.height = H;
   const ov = ovC.getContext('2d');
@@ -278,7 +264,116 @@ if (MODE === 'export_char') {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 160);
 
-  // Sky dome shader (dynamically updates per world preset!)
+  // Soft circular glow sprite texture (eliminates ugly square Three.js PointsMaterial particles!)
+  function makeGlowDotTexture(inner = '#fff8d4', mid = 'rgba(255,220,120,0.45)') {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, inner); g.addColorStop(0.35, mid); g.addColorStop(1, 'rgba(255,200,100,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(c);
+  }
+  const glowDotTex = makeGlowDotTexture();
+
+  // Painterly procedural textures for 3D geometry (eliminates flat untextured primitive look!)
+  function makeBarkTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d'); const R = rng(211);
+    x.fillStyle = '#472e1e'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 120; i++) {
+      x.fillStyle = i % 3 === 0 ? 'rgba(28,16,10,0.45)' : i % 3 === 1 ? 'rgba(98,68,44,0.35)' : 'rgba(64,84,48,0.22)';
+      x.fillRect(R() * 256, R() * 256, 4 + R() * 14, 24 + R() * 80);
+    }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeFoliageTexture(baseHex = '#3a5d34') {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d'); const R = rng(311);
+    x.fillStyle = baseHex; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 240; i++) {
+      x.fillStyle = i % 3 === 0 ? 'rgba(20,42,22,0.42)' : i % 3 === 1 ? 'rgba(98,136,72,0.38)' : 'rgba(200,206,120,0.22)';
+      x.beginPath(); x.ellipse(R() * 256, R() * 256, 8 + R() * 22, 5 + R() * 14, R() * Math.PI, 0, Math.PI * 2); x.fill();
+    }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeStoneWallTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d'); const R = rng(511);
+    x.fillStyle = '#7b6c5a'; x.fillRect(0, 0, 512, 512);
+    const tones = ['#b9a486', '#a89072', '#c8b698', '#968066', '#8b7760'];
+    for (let row = 0; row < 12; row++) {
+      let cx = (row % 2) * -28;
+      while (cx < 512) {
+        const sw = 48 + R() * 54, sh = 36 + R() * 8;
+        x.fillStyle = tones[Math.floor(R() * tones.length)];
+        x.beginPath(); x.roundRect(cx + 3, row * 43 + 3, sw - 6, sh, 8); x.fill();
+        x.strokeStyle = 'rgba(42,32,24,0.45)'; x.lineWidth = 2; x.stroke();
+        cx += sw;
+      }
+    }
+    // Timber corner beams
+    x.fillStyle = '#4a2e1d';
+    x.fillRect(0, 0, 26, 512); x.fillRect(486, 0, 26, 512); x.fillRect(0, 0, 512, 24);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeRoofTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d'); const R = rng(611);
+    x.fillStyle = '#4a241b'; x.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 14; row++) {
+      for (let col = 0; col < 10; col++) {
+        x.fillStyle = col % 2 ? '#613023' : '#52281d';
+        x.beginPath(); x.roundRect(col * 28 + (row % 2) * 14, row * 19, 25, 17, 4); x.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 2); tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function makeWindowTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const x = c.getContext('2d');
+    const g = x.createRadialGradient(128, 128, 12, 128, 128, 150);
+    g.addColorStop(0, '#fff7d0'); g.addColorStop(0.55, '#f6be5c'); g.addColorStop(1, '#c97629');
+    x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = '#3f2718'; x.lineWidth = 18;
+    x.strokeRect(9, 9, 238, 238);
+    x.lineWidth = 12;
+    x.beginPath(); x.moveTo(128, 0); x.lineTo(128, 256); x.moveTo(0, 128); x.lineTo(256, 128); x.stroke();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Soft fading volumetric light beam shader (NO sharp hard cone edges on the ground!)
+  function makeSoftBeamMaterial(hexCol, opacity = 0.14) {
+    return new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      uniforms: { uCol: { value: new THREE.Color(hexCol) }, uOp: { value: opacity } },
+      vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 uCol; uniform float uOp; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+        void main(){
+          float edge = pow(abs(dot(vN, vV)), 1.6);
+          float vert = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+          gl_FragColor = vec4(uCol, uOp * edge * vert);
+        }`
+    });
+  }
+
+  const barkTex = makeBarkTexture();
+  const folTex = makeFoliageTexture(WORLD.foliageColor || '#3b5f35');
+  const folDarkTex = makeFoliageTexture('#253e2b');
+  const stoneTex = makeStoneWallTexture();
+  const roofTex = makeRoofTexture();
+  const winTex = makeWindowTexture();
+
+  // Sky dome shader
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms: {
@@ -286,9 +381,7 @@ if (MODE === 'export_char') {
       horCol: { value: new THREE.Color('#1d293d') },
       sunDir: { value: new THREE.Vector3(-0.4, 0.35, -0.85).normalize() },
       sunCol: { value: new THREE.Color('#ffe2a8') },
-      sunAmt: { value: 0.35 },
-      flash: { value: 0 },
-      time: { value: 0 },
+      sunAmt: { value: 0.35 }, flash: { value: 0 }, time: { value: 0 },
     },
     vertexShader: `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform vec3 topCol, horCol, sunDir, sunCol; uniform float sunAmt, flash, time; varying vec3 vP;
@@ -305,56 +398,56 @@ if (MODE === 'export_char') {
   });
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(72, 24, 16), skyMat));
 
-  // Shared Dynamic Lights
   const hemiLight = new THREE.HemisphereLight(0x88a8c8, 0x22281c, 0.9);
   scene.add(hemiLight);
   const keyLight = new THREE.DirectionalLight(0xffe0a8, 1.6);
-  keyLight.position.set(-8, 14, 7);
-  keyLight.castShadow = true;
+  keyLight.position.set(-8, 14, 7); keyLight.castShadow = true;
   scene.add(keyLight);
 
-  // Build world preset groups on demand & toggle visibility cleanly per shot!
   const worldGroups = new Map();
   const worldUpdaters = new Map();
 
+  function makeForestTree(R, x, z, h, dark = false) {
+    const tG = new THREE.Group();
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.36, h, 10),
+      new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 })
+    );
+    trunk.position.y = h * 0.5; trunk.rotation.z = (R() - 0.5) * 0.07; tG.add(trunk);
+    const fMat = new THREE.MeshStandardMaterial({ map: dark ? folDarkTex : folTex, roughness: 0.92 });
+    for (let i = 0; i < 6; i++) {
+      const r = 1.05 + R() * 1.15;
+      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), fMat);
+      crown.scale.set(1.25, 0.80, 1.05);
+      crown.position.set((R() - 0.5) * 2.1, h * 0.78 + R() * 1.8, (R() - 0.5) * 1.4);
+      tG.add(crown);
+    }
+    tG.position.set(x, 0, z);
+    return tG;
+  }
+
   function buildStreetRain() {
-    const g = new THREE.Group();
-    const R = rng(1889);
+    const g = new THREE.Group(); const R = rng(1889);
     const rC = document.createElement('canvas'); rC.width = rC.height = 512;
     const rx = rC.getContext('2d'); rx.fillStyle = '#121824'; rx.fillRect(0, 0, 512, 512);
-    const bC = document.createElement('canvas'); bC.width = bC.height = 512;
-    const bx = bC.getContext('2d'); bx.fillStyle = '#202020'; bx.fillRect(0, 0, 512, 512);
     for (let row = 0; row < 16; row++) {
       const off = (row % 2) * 32;
       for (let col = -1; col < 9; col++) {
-        const shade = 24 + Math.floor(R() * 20);
-        rx.fillStyle = `rgb(${shade},${shade + 6},${shade + 16})`;
+        const sh = 24 + Math.floor(R() * 20);
+        rx.fillStyle = `rgb(${sh},${sh + 6},${sh + 16})`;
         rx.beginPath(); rx.roundRect(col * 64 + off + 3, row * 32 + 3, 58, 26, 5); rx.fill();
-        const bs = 140 + Math.floor(R() * 90);
-        bx.fillStyle = `rgb(${bs},${bs},${bs})`;
-        bx.beginPath(); bx.roundRect(col * 64 + off + 4, row * 32 + 4, 56, 24, 5); bx.fill();
       }
     }
     const roadMap = new THREE.CanvasTexture(rC); roadMap.wrapS = roadMap.wrapT = THREE.RepeatWrapping; roadMap.repeat.set(9, 5);
-    const roadBump = new THREE.CanvasTexture(bC); roadBump.wrapS = roadBump.wrapT = THREE.RepeatWrapping; roadBump.repeat.set(9, 5);
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(54, 28), new THREE.MeshStandardMaterial({ map: roadMap, bumpMap: roadBump, bumpScale: 0.08, roughness: 0.2, metalness: 0.32 }));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(54, 28), new THREE.MeshStandardMaterial({ map: roadMap, roughness: 0.22, metalness: 0.30 }));
     road.rotation.x = -Math.PI / 2; road.receiveShadow = true; g.add(road);
-
     const ironMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.45, metalness: 0.8 });
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(46, 0.16, 4.0), new THREE.MeshStandardMaterial({ color: 0x1a2130, roughness: 0.42 }));
-    curb.position.set(0, 0.08, -2.6); g.add(curb);
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x1a263b, roughness: 0.88 });
     const roofMat = new THREE.MeshStandardMaterial({ color: 0x101829, roughness: 0.8 });
-    const winWarm = new THREE.MeshBasicMaterial({ color: 0xffc66e });
     for (let x = -17; x <= 17;) {
       const bw = 2.4 + R() * 1.8, bh = 4.2 + R() * 4.8, bd = 2.8 + R() * 1.4, bz = -6.2 - R() * 3.8;
       const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), wallMat); b.position.set(x, bh / 2, bz); g.add(b);
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.76, 1.8, 4), roofMat); roof.position.set(x, bh + 0.9, bz); roof.rotation.y = Math.PI / 4; g.add(roof);
-      for (let wy = 1.4; wy < bh - 0.8; wy += 1.1) {
-        for (let wx = -bw / 2 + 0.45; wx < bw / 2 - 0.35; wx += 0.75) {
-          if (R() < 0.34) { const wm = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.48), winWarm); wm.position.set(x + wx, wy, bz + bd / 2 + 0.02); g.add(wm); }
-        }
-      }
+      const rf = new THREE.Mesh(new THREE.ConeGeometry(bw * 0.76, 1.8, 4), roofMat); rf.position.set(x, bh + 0.9, bz); rf.rotation.y = Math.PI / 4; g.add(rf);
       x += bw + 0.4 + R() * 0.7;
     }
     const [LX, , LZ] = M.lampPosition || [1.55, 0, -0.55];
@@ -364,7 +457,7 @@ if (MODE === 'export_char') {
     const lampCol = new THREE.Color(M.lampColor || '#ffbe6b');
     const spot = new THREE.SpotLight(lampCol, 115, 22, 0.62, 0.72, 1.15);
     spot.position.set(LX, LH + 0.12, LZ); spot.target.position.set(LX - 0.35, 0, LZ + 0.65); g.add(spot); g.add(spot.target);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.9, LH + 0.15, 32, 1, true), new THREE.MeshBasicMaterial({ color: lampCol, transparent: true, opacity: 0.105, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.8, LH + 0.15, 24, 1, true), makeSoftBeamMaterial(M.lampColor || '#ffbe6b', 0.15));
     cone.position.set(LX, (LH + 0.15) / 2, LZ); g.add(cone);
 
     const RAIN_N = M.rainCount ?? 1800;
@@ -378,8 +471,7 @@ if (MODE === 'export_char') {
       const flash = lightningAt(t);
       skyMat.uniforms.topCol.value.set(M.skyTop || '#070c18');
       skyMat.uniforms.horCol.value.set(M.skyHorizon || '#1d293d');
-      skyMat.uniforms.sunAmt.value = 0.18;
-      skyMat.uniforms.flash.value = flash;
+      skyMat.uniforms.sunAmt.value = 0.18; skyMat.uniforms.flash.value = flash;
       scene.fog = new THREE.FogExp2(M.fogColor || '#152033', M.fogDensity ?? 0.025);
       hemiLight.color.set(0x6382b5); hemiLight.groundColor.set(0x161926); hemiLight.intensity = 0.68;
       keyLight.color.set(0xa3c2f0); keyLight.intensity = 0.72 + flash * 5.2;
@@ -397,106 +489,56 @@ if (MODE === 'export_char') {
     return g;
   }
 
-  function makeForestTree(R, x, z, h, foliageTone) {
-    const tG = new THREE.Group();
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x452d1d, roughness: 0.92 });
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, h, 8), trunkMat);
-    trunk.position.y = h * 0.5;
-    trunk.rotation.z = (R() - 0.5) * 0.08;
-    tG.add(trunk);
-    // Layered organic storybook foliage clusters (NOT cones/triangles!)
-    const fCol1 = new THREE.Color(foliageTone).multiplyScalar(0.72);
-    const fCol2 = new THREE.Color(foliageTone);
-    const fCol3 = new THREE.Color(foliageTone).offsetHSL(0.02, 0.05, 0.10);
-    const mats = [fCol1, fCol2, fCol3].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 }));
-    for (let i = 0; i < 6; i++) {
-      const r = 1.0 + R() * 1.15;
-      const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 2), mats[i % 3]);
-      crown.scale.set(1.25, 0.82, 1.05);
-      crown.position.set((R() - 0.5) * 2.1, h * 0.78 + R() * 1.8, (R() - 0.5) * 1.5);
-      tG.add(crown);
-    }
-    tG.position.set(x, 0, z);
-    return tG;
-  }
-
   function buildForestPath() {
-    const g = new THREE.Group();
-    const R = rng(4109);
-
-    // Painterly procedural earth-path + mossy meadow texture
+    const g = new THREE.Group(); const R = rng(4109);
     const gC = document.createElement('canvas'); gC.width = gC.height = 512;
     const gx = gC.getContext('2d');
-    gx.fillStyle = '#2e4729'; gx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 180; i++) {
-      gx.fillStyle = i % 2 ? 'rgba(72,102,54,0.28)' : 'rgba(28,46,24,0.28)';
+    gx.fillStyle = '#2d4628'; gx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 200; i++) {
+      gx.fillStyle = i % 2 ? 'rgba(72,102,54,0.30)' : 'rgba(26,44,22,0.30)';
       gx.beginPath(); gx.ellipse(R() * 512, R() * 512, 18 + R() * 50, 12 + R() * 32, R() * Math.PI, 0, Math.PI * 2); gx.fill();
     }
-    // Warm sunlit woodland trail running through center band
-    const pg = gx.createLinearGradient(0, 210, 0, 315);
-    pg.addColorStop(0, 'rgba(170,132,82,0)');
-    pg.addColorStop(0.22, 'rgba(196,158,104,0.92)');
-    pg.addColorStop(0.75, 'rgba(178,138,88,0.92)');
-    pg.addColorStop(1, 'rgba(150,112,68,0)');
-    gx.fillStyle = pg; gx.fillRect(0, 210, 512, 108);
-    for (let i = 0; i < 90; i++) {
-      gx.fillStyle = i % 2 ? 'rgba(225,194,142,0.4)' : 'rgba(116,84,48,0.35)';
-      gx.beginPath(); gx.ellipse(R() * 512, 232 + R() * 56, 3 + R() * 9, 1.5 + R() * 4, 0, 0, Math.PI * 2); gx.fill();
+    const pg = gx.createLinearGradient(0, 208, 0, 312);
+    pg.addColorStop(0, 'rgba(170,132,82,0)'); pg.addColorStop(0.22, 'rgba(196,158,104,0.92)');
+    pg.addColorStop(0.75, 'rgba(178,138,88,0.92)'); pg.addColorStop(1, 'rgba(150,112,68,0)');
+    gx.fillStyle = pg; gx.fillRect(0, 208, 512, 108);
+    // Subtle painterly poppy blossoms baked into mossy roadside grass (NO lollipop spheres!)
+    for (let i = 0; i < 60; i++) {
+      const fx = R() * 512, fy = R() > 0.5 ? (160 + R() * 52) : (305 + R() * 55);
+      gx.fillStyle = 'rgba(218,68,54,0.75)';
+      gx.beginPath(); gx.arc(fx, fy, 2.5 + R() * 3, 0, Math.PI * 2); gx.fill();
     }
-    const groundTex = new THREE.CanvasTexture(gC);
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(52, 26),
-      new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.94, metalness: 0.02 })
-    );
+    const groundTex = new THREE.CanvasTexture(gC); groundTex.colorSpace = THREE.SRGBColorSpace;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(52, 26), new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.96 }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; g.add(ground);
 
-    // Multi-row depth forest (distant haze row + mid row + foreground framing trunks)
-    const folBase = WORLD.foliageColor || '#3e6239';
-    for (let x = -22; x <= 22; x += 2.6 + R() * 1.4) {
-      g.add(makeForestTree(R, x, -8.5 - R() * 6.5, 4.8 + R() * 2.8, '#2d4a35'));
-    }
+    for (let x = -22; x <= 22; x += 2.6 + R() * 1.4) g.add(makeForestTree(R, x, -8.5 - R() * 6.5, 4.8 + R() * 2.8, true));
     for (let x = -18; x <= 18; x += 3.1 + R() * 1.8) {
       if (Math.abs(x) < 1.8) continue;
-      g.add(makeForestTree(R, x, -3.0 - R() * 3.2, 4.0 + R() * 2.2, folBase));
+      g.add(makeForestTree(R, x, -3.2 - R() * 3.0, 4.2 + R() * 2.2, false));
     }
-    // Foreground framing dark oak trunks on far edges
-    g.add(makeForestTree(R, -7.8, 2.4, 5.8, '#223824'));
-    g.add(makeForestTree(R, 8.2, 2.8, 6.2, '#223824'));
+    g.add(makeForestTree(R, -7.8, 2.4, 5.8, true));
+    g.add(makeForestTree(R, 8.2, 2.8, 6.2, true));
 
-    // Wild crimson poppies & woodland wildflowers bordering the path
-    const flowerMat = new THREE.MeshBasicMaterial({ color: 0xe24a3b });
-    const stemMat = new THREE.MeshBasicMaterial({ color: 0x355c30 });
-    for (let i = 0; i < 36; i++) {
-      const fx = (R() - 0.5) * 18, fz = (R() > 0.5 ? 1.55 : -1.65) + (R() - 0.5) * 1.1;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.02, 0.34, 5), stemMat);
-      stem.position.set(fx, 0.17, fz); g.add(stem);
-      const bud = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 7), flowerMat);
-      bud.position.set(fx, 0.36, fz); g.add(bud);
-    }
-
-    // Volumetric golden sunbeam shafts slanting through canopy
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.085, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    // Soft shader volumetric sunbeams (ZERO hard oval edges!)
+    const beamMat = makeSoftBeamMaterial('#ffe49c', 0.13);
     for (const bx of [-4.2, -0.8, 2.6, 5.8]) {
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(1.85, 11.5, 20, 1, true), beamMat);
-      beam.position.set(bx, 5.2, -2.0);
-      beam.rotation.z = -0.32;
-      g.add(beam);
+      const beam = new THREE.Mesh(new THREE.ConeGeometry(2.1, 11.5, 24, 1, true), beamMat);
+      beam.position.set(bx, 5.2, -2.2); beam.rotation.z = -0.32; g.add(beam);
     }
 
-    // Drifting golden forest motes
-    const MOTE_N = 140;
+    // Soft circular glowing golden sun-motes (ZERO square pixels!)
+    const MOTE_N = 110;
     const moteGeo = new THREE.BufferGeometry();
     const motePos = new Float32Array(MOTE_N * 3);
-    const moteSeeds = Array.from({ length: MOTE_N }, () => ({ x: (R() - 0.5) * 18, y: 0.5 + R() * 5.2, z: -4 + R() * 8, sp: 0.25 + R() * 0.4, ph: R() * Math.PI * 2 }));
+    const moteSeeds = Array.from({ length: MOTE_N }, () => ({ x: (R() - 0.5) * 18, y: 0.5 + R() * 5.2, z: -4 + R() * 8, sp: 0.22 + R() * 0.35, ph: R() * Math.PI * 2 }));
     moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-    g.add(new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xfff0be, size: 0.075, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })));
+    g.add(new THREE.Points(moteGeo, new THREE.PointsMaterial({ map: glowDotTex, color: 0xfff0be, size: 0.22, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })));
 
     worldUpdaters.set('forest_path', (t) => {
       skyMat.uniforms.topCol.value.set(WORLD.skyTop || '#6b8c7c');
       skyMat.uniforms.horCol.value.set(WORLD.skyHorizon || '#f3d9a8');
-      skyMat.uniforms.sunCol.value.set('#fff0be');
-      skyMat.uniforms.sunAmt.value = 0.65;
-      skyMat.uniforms.flash.value = 0;
+      skyMat.uniforms.sunCol.value.set('#fff0be'); skyMat.uniforms.sunAmt.value = 0.65; skyMat.uniforms.flash.value = 0;
       scene.fog = new THREE.FogExp2(WORLD.fogColor || '#a8b594', WORLD.fogDensity ?? 0.036);
       hemiLight.color.set(0xfff1cf); hemiLight.groundColor.set(0x2d4329); hemiLight.intensity = 1.05;
       keyLight.color.set(0xffdfa0); keyLight.intensity = 1.75;
@@ -513,69 +555,69 @@ if (MODE === 'export_char') {
   }
 
   function buildTwilightCottage() {
-    const g = new THREE.Group();
-    const R = rng(7321);
-
-    // Twilight grassy clearing
-    const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(54, 28),
-      new THREE.MeshStandardMaterial({ color: 0x263824, roughness: 0.96 })
-    );
+    const g = new THREE.Group(); const R = rng(7321);
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(54, 28), new THREE.MeshStandardMaterial({ map: folDarkTex, roughness: 0.96 }));
     grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; g.add(grass);
 
-    // Background treeline framing the cottage
     for (let x = -18; x <= 18; x += 2.8) {
-      if (x > 0.5 && x < 7.2) continue;
-      g.add(makeForestTree(R, x, -6.2 - R() * 4.0, 4.4 + R() * 2.2, '#22382c'));
+      if (x > 0.2 && x < 7.2) continue;
+      g.add(makeForestTree(R, x, -6.2 - R() * 4.0, 4.4 + R() * 2.2, true));
     }
 
-    // 3D Hand-Laid Stone Cottage on right (x = 3.8, z = -2.2)
+    // Textured hand-laid Stone Cottage with slate roof, chimney, mullioned window & hanging wrought-iron lantern!
     const cot = new THREE.Group();
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.9, 3.6), new THREE.MeshStandardMaterial({ color: 0xb89f7c, roughness: 0.92 }));
-    wall.position.set(0, 1.45, 0); cot.add(wall);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.85, 2.2, 4), new THREE.MeshStandardMaterial({ color: 0x6b3222, roughness: 0.85 }));
-    roof.position.set(0, 3.95, 0); roof.rotation.y = Math.PI / 4; cot.add(roof);
-    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.6, 0.65), new THREE.MeshStandardMaterial({ color: 0x7a6554, roughness: 0.9 }));
-    chimney.position.set(1.3, 4.2, -0.4); cot.add(chimney);
-    // Warm glowing arched doorway + window
-    const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.95), new THREE.MeshBasicMaterial({ color: 0xffe096 }));
-    doorGlow.position.set(-0.95, 0.98, 1.82); cot.add(doorGlow);
-    const winGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.95), new THREE.MeshBasicMaterial({ color: 0xffd780 }));
-    winGlow.position.set(1.05, 1.55, 1.82); cot.add(winGlow);
-    // Warm lantern point light spilling out of doorway!
-    const doorLight = new THREE.PointLight(0xffbe5e, 34, 14, 1.4);
-    doorLight.position.set(-0.95, 1.65, 2.5); cot.add(doorLight);
-    cot.position.set(3.4, 0, -2.2);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(4.8, 3.0, 3.8), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.92 }));
+    wall.position.set(0, 1.5, 0); cot.add(wall);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.0, 2.3, 4), new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.88 }));
+    roof.position.set(0, 4.1, 0); roof.rotation.y = Math.PI / 4; cot.add(roof);
+    const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.7, 0.68), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.92 }));
+    chimney.position.set(1.35, 4.3, -0.4); cot.add(chimney);
+
+    // Arched glowing doorway + swung timber door + warm mullioned window
+    const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.98), new THREE.MeshBasicMaterial({ color: 0xffdf8e }));
+    doorGlow.position.set(-0.95, 0.99, 1.92); cot.add(doorGlow);
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(1.24, 2.1, 0.14), new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.9 }));
+    doorFrame.position.set(-0.95, 1.05, 1.84); cot.add(doorFrame);
+    const winMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.22, 1.05), new THREE.MeshBasicMaterial({ map: winTex }));
+    winMesh.position.set(1.08, 1.62, 1.92); cot.add(winMesh);
+
+    // Wrought-iron bracket + glowing hanging lantern beside doorway!
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1a1818, roughness: 0.5, metalness: 0.7 });
+    const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.06), ironMat);
+    bracket.position.set(-0.18, 2.15, 2.08); cot.add(bracket);
+    const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.28, 6), new THREE.MeshBasicMaterial({ color: 0xfff0b0 }));
+    lanternGlass.position.set(-0.02, 1.95, 2.22); cot.add(lanternGlass);
+    const lanternHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowDotTex, color: 0xffcb66, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lanternHalo.position.set(-0.02, 1.95, 2.28); lanternHalo.scale.set(2.4, 2.4, 1); cot.add(lanternHalo);
+
+    const doorLight = new THREE.PointLight(0xffbe5e, 38, 15, 1.35);
+    doorLight.position.set(-0.4, 1.8, 2.6); cot.add(doorLight);
+    cot.position.set(3.5, 0, -2.1);
     g.add(cot);
 
-    // 5 Real 3D Stepping Stones leading up to the cottage doorway!
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2ab88, roughness: 0.86 });
-    const stoneCoords = [[-3.1, 0.55], [-1.85, 0.38], [-0.6, 0.22], [0.65, 0.08], [1.9, -0.06]];
-    for (const [sx, sz] of stoneCoords) {
+    // 5 Textured 3D Stepping Stones leading right up to the glowing doorway
+    const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.88 });
+    for (const [sx, sz] of [[-3.1, 0.55], [-1.85, 0.38], [-0.6, 0.22], [0.65, 0.08], [1.9, -0.06]]) {
       const st = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.09, 14), stoneMat);
-      st.scale.set(1.25, 1, 0.72);
-      st.position.set(sx, 0.045, sz);
-      g.add(st);
+      st.scale.set(1.25, 1, 0.72); st.position.set(sx, 0.045, sz); g.add(st);
     }
 
-    // Golden twilight fireflies
-    const FF_N = 90;
+    // Soft circular glowing fireflies (ZERO white squares!)
+    const FF_N = 80;
     const ffGeo = new THREE.BufferGeometry();
     const ffPos = new Float32Array(FF_N * 3);
     const ffSeeds = Array.from({ length: FF_N }, () => ({ x: (R() - 0.5) * 14, y: 0.4 + R() * 3.8, z: -3 + R() * 6, ph: R() * Math.PI * 2 }));
     ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
-    g.add(new THREE.Points(ffGeo, new THREE.PointsMaterial({ color: 0xffe484, size: 0.09, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
+    g.add(new THREE.Points(ffGeo, new THREE.PointsMaterial({ map: glowDotTex, color: 0xffe484, size: 0.26, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false })));
 
     worldUpdaters.set('twilight_cottage', (t) => {
       skyMat.uniforms.topCol.value.set('#141c30');
       skyMat.uniforms.horCol.value.set('#d88754');
-      skyMat.uniforms.sunCol.value.set('#ffb46b');
-      skyMat.uniforms.sunAmt.value = 0.45;
-      skyMat.uniforms.flash.value = 0;
-      scene.fog = new THREE.FogExp2('#24293a', 0.028);
-      hemiLight.color.set(0x7c8cb4); hemiLight.groundColor.set(0x282218); hemiLight.intensity = 0.72;
+      skyMat.uniforms.sunCol.value.set('#ffb46b'); skyMat.uniforms.sunAmt.value = 0.45; skyMat.uniforms.flash.value = 0;
+      scene.fog = new THREE.FogExp2('#24293a', 0.026);
+      hemiLight.color.set(0x7c8cb4); hemiLight.groundColor.set(0x282218); hemiLight.intensity = 0.74;
       keyLight.color.set(0xffb86c); keyLight.intensity = 1.15;
-      doorLight.intensity = 32 + Math.sin(t * 6.5) * 3.5;
+      doorLight.intensity = 36 + Math.sin(t * 6.5) * 3.5;
       const arr = ffGeo.attributes.position.array;
       for (let i = 0; i < FF_N; i++) {
         const s = ffSeeds[i];
@@ -590,21 +632,14 @@ if (MODE === 'export_char') {
 
   function buildInteriorHearth() {
     const g = new THREE.Group();
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.88 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.88 }));
     floor.rotation.x = -Math.PI / 2; g.add(floor);
-    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 10), new THREE.MeshStandardMaterial({ color: 0x9c7b56, roughness: 0.94 }));
+    const backWall = new THREE.Mesh(new THREE.PlaneGeometry(24, 10), new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.94 }));
     backWall.position.set(0, 5, -3.8); g.add(backWall);
-    const hearth = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 1.4), new THREE.MeshStandardMaterial({ color: 0x6c584a, roughness: 0.92 }));
-    hearth.position.set(-2.8, 1.4, -3.2); g.add(hearth);
-    const fire = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffa63a }));
-    fire.position.set(-2.8, 0.72, -2.55); g.add(fire);
     const fireLight = new THREE.PointLight(0xff9c42, 46, 16, 1.3);
     fireLight.position.set(-2.6, 1.3, -2.1); g.add(fireLight);
-
     worldUpdaters.set('interior_hearth', (t) => {
-      skyMat.uniforms.topCol.value.set('#281a12');
-      skyMat.uniforms.horCol.value.set('#4c301c');
-      skyMat.uniforms.sunAmt.value = 0.05;
+      skyMat.uniforms.topCol.value.set('#281a12'); skyMat.uniforms.horCol.value.set('#4c301c'); skyMat.uniforms.sunAmt.value = 0.05;
       scene.fog = new THREE.FogExp2('#2e1f16', 0.04);
       hemiLight.color.set(0xffd2a0); hemiLight.groundColor.set(0x3a2418); hemiLight.intensity = 0.85;
       keyLight.color.set(0xffb464); keyLight.intensity = 1.2;
@@ -627,7 +662,6 @@ if (MODE === 'export_char') {
     return preset;
   }
 
-  // Live CharPainted + Painterly Creature CanvasTexture Plane anchored to 3D y=0 ground!
   const charTex = new THREE.CanvasTexture(charCanvas);
   charTex.colorSpace = THREE.SRGBColorSpace;
   charTex.minFilter = THREE.LinearFilter;
@@ -637,16 +671,16 @@ if (MODE === 'export_char') {
     new THREE.PlaneGeometry(sceneCfg.actors.planeWidth || 10.6, planeH),
     charMat
   );
-  const groundNorm = (stage.ground || 610) / H;
+  const groundNorm = groundPx / H;
   charPlane.position.set(0, (groundNorm - 0.5) * planeH, sceneCfg.actors.planeZ || 0.15);
   scene.add(charPlane);
 
-  // Hybrid Mode: pre-rendered foreground bokeh canopy & cold-press watercolor paper texture!
+  // Hybrid Mode: foreground painterly bokeh canopy
   const fgBokeh = document.createElement('canvas'); fgBokeh.width = W + 240; fgBokeh.height = H;
   if (IS_HYBRID) {
     const fctx = fgBokeh.getContext('2d');
-    Cinema.paint.canopy(fctx, 90, 62, 175, 86, ['#102014', '#1a321f', '#284a2d', null], 901);
-    Cinema.paint.canopy(fctx, W + 110, 56, 190, 92, ['#102014', '#1b3420', '#2b4f30', null], 909);
+    Cinema.paint.canopy(fctx, 90, 56, 175, 82, ['#102014', '#1a321f', '#284a2d', null], 901);
+    Cinema.paint.canopy(fctx, W + 110, 50, 190, 86, ['#102014', '#1b3420', '#2b4f30', null], 909);
   }
 
   function renderFrame(t) {
@@ -654,87 +688,72 @@ if (MODE === 'export_char') {
     const sh = shotAt(t);
     const activePreset = ensureWorld(sh.worldPreset || WORLD.preset || 'street_rain');
 
-    // Update live CharPainted + painterly creatures canvas
-    const ctx = charCanvas.getContext('2d');
-    ctx.clearRect(0, 0, W, H);
-    charFilm.draw(charCanvas, t);
-    drawCreatures(ctx, t);
+    composeActorsAndCreatures(t, sh, activePreset);
     charTex.needsUpdate = true;
 
-    // Update world atmosphere & lighting
     skyMat.uniforms.time.value = t;
     const upd = worldUpdaters.get(activePreset);
     if (upd) upd(t);
 
-    // Multi-shot 3D perspective camera with subtle organic handheld breath
     const u = ease((t - sh.t0) / Math.max(0.01, sh.t1 - sh.t0));
     const cp = lerp3(sh.camFrom, sh.camTo, u);
     const lp = lerp3(sh.lookFrom, sh.lookTo, u);
-    camera.fov = Math.max(22, Math.min(62, 2 * Math.atan(12 / (sh.lens || 42)) * 180 / Math.PI * 1.45));
+    // Safe headroom floor: in close-ups (camZ < 6), prevent camera from aiming too low and chopping off heads!
+    const safeCamZ = Math.max(4.4, cp[2]);
+    const safeLookY = safeCamZ < 6.5 ? Math.max(1.32, lp[1]) : lp[1];
+    camera.fov = Math.max(24, Math.min(60, 2 * Math.atan(12 / (sh.lens || 42)) * 180 / Math.PI * 1.45));
     camera.updateProjectionMatrix();
-    camera.position.set(cp[0] + Math.sin(t * 0.7) * 0.035, cp[1] + Math.cos(t * 0.6) * 0.022, cp[2]);
-    camera.lookAt(lp[0], lp[1], lp[2]);
+    camera.position.set(cp[0] + Math.sin(t * 0.7) * 0.032, Math.max(1.25, cp[1]) + Math.cos(t * 0.6) * 0.02, safeCamZ);
+    camera.lookAt(lp[0], safeLookY, lp[2]);
 
     renderer.render(scene, camera);
 
-    // Overlay finish: Hybrid watercolor paper glaze + bokeh framing + letterbox + literary subtitles
     ov.clearRect(0, 0, W, H);
-
+    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
     if (IS_HYBRID) {
-      // Subtle blurred foreground foliage framing for forest/cottage worlds
       if (activePreset === 'forest_path' || activePreset === 'twilight_cottage') {
-        ov.save();
-        ov.filter = 'blur(3.2px)';
-        ov.globalAlpha = 0.62;
-        ov.drawImage(fgBokeh, -80 - cp[0] * 18, 0);
-        ov.restore();
+        ov.save(); ov.filter = 'blur(3.2px)'; ov.globalAlpha = 0.58;
+        ov.drawImage(fgBokeh, -80 - cp[0] * 18, 0); ov.restore();
       }
-      // Painterly cold-press watercolor paper tooth multiply glaze unites 3D world + 2D hand-painted actors!
-      Cinema.paint.grade(ov, W, H, {
-        paperAlpha: M.paperGrain ?? 0.14,
-        vignette: 0.36,
-        scopeBar: M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28,
-      });
+      Cinema.paint.grade(ov, W, H, { paperAlpha: M.paperGrain ?? 0.14, vignette: 0.34, scopeBar: barH });
     } else {
-      const vg = ov.createRadialGradient(W / 2, H * 0.5, H * 0.30, W / 2, H * 0.5, H * 0.90);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,8,12,0.48)');
+      const vg = ov.createRadialGradient(W / 2, H * 0.5, H * 0.32, W / 2, H * 0.5, H * 0.90);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,8,12,0.46)');
       ov.fillStyle = vg; ov.fillRect(0, 0, W, H);
-      const bar = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
-      if (bar > 0) { ov.fillStyle = '#07090b'; ov.fillRect(0, 0, W, bar); ov.fillRect(0, H - bar, W, bar); }
+      if (barH > 0) { ov.fillStyle = '#07090b'; ov.fillRect(0, 0, W, barH); ov.fillRect(0, H - barH, W, barH); }
     }
 
-    // Fade in / out
     let black = 0;
-    if (t < 0.55) black = 1 - t / 0.55;
-    if (t > DUR - 0.75) black = Math.max(black, (t - (DUR - 0.75)) / 0.75);
+    if (t < 0.5) black = 1 - t / 0.5;
+    if (t > DUR - 0.7) black = Math.max(black, (t - (DUR - 0.7)) / 0.7);
     if (black > 0) { ov.fillStyle = `rgba(6,8,10,${clamp01(black)})`; ov.fillRect(0, 0, W, H); }
 
-    // Clean literary subtitles strictly synced to dialogue / captions (NO engine watermark!)
-    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
-    for (const cap of sceneCfg.captions || []) {
-      if (t >= cap.t0 && t <= cap.t1) {
-        const a = clamp01(Math.min((t - cap.t0) / 0.22, (cap.t1 - t) / 0.26));
-        ov.save();
-        ov.fillStyle = `rgba(8,10,12,${(0.68 * a).toFixed(3)})`;
-        ov.beginPath(); ov.roundRect(W / 2 - 420, H - Math.max(barH, 32) - 48, 840, 38, 8); ov.fill();
-        ov.fillStyle = `rgba(248,240,224,${a.toFixed(3)})`;
-        ov.font = 'italic 21px Georgia, "Times New Roman", serif';
-        ov.textAlign = 'center'; ov.textBaseline = 'middle';
-        ov.fillText(cap.text, W / 2, H - Math.max(barH, 32) - 29);
-        ov.restore();
-      }
+    // STRICT SINGLE-CAPTION RULE: at most ONE caption ever drawn at timestamp `t`!
+    const activeCap = (sceneCfg.captions || []).find(cap => t >= cap.t0 && t < cap.t1);
+    if (activeCap) {
+      const a = clamp01(Math.min((t - activeCap.t0) / 0.16, (activeCap.t1 - t) / 0.18));
+      ov.save();
+      ov.fillStyle = `rgba(8,10,12,${(0.70 * a).toFixed(3)})`;
+      ov.beginPath(); ov.roundRect(W / 2 - 420, H - Math.max(barH, 32) - 46, 840, 36, 8); ov.fill();
+      ov.fillStyle = `rgba(248,240,224,${a.toFixed(3)})`;
+      ov.font = 'italic 20px Georgia, "Times New Roman", serif';
+      ov.textAlign = 'center'; ov.textBaseline = 'middle';
+      ov.fillText(activeCap.text, W / 2, H - Math.max(barH, 32) - 28);
+      ov.restore();
     }
   }
 
-  window.PIPELINE = { duration: DUR, fps: FPS, renderAt: renderFrame };
+  window.PIPELINE = {
+    duration: DUR, fps: FPS, renderAt: renderFrame,
+    // Fast in-page composite JPEG export (4-5x faster than Puppeteer page.screenshot!)
+    frameData() {
+      compCtx.drawImage(glC, 0, 0);
+      compCtx.drawImage(ovC, 0, 0);
+      return compCanvas.toDataURL('image/jpeg', 0.94).split(',')[1];
+    },
+  };
   renderFrame(0);
   window.PIPELINE_READY = true;
-
-  if (MODE === 'preview') {
-    let t0 = performance.now();
-    const loop = now => { renderFrame(((now - t0) / 1000) % DUR); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
-  }
 }
 </script>
 </body>

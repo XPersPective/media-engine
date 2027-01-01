@@ -1,79 +1,97 @@
 ---
 name: sinema-hatti
-description: "Modüler 3D (Three.js), El Çizimi Boyalı Karakter (CharPainted) ve Karma 2.5D (visual-hybrid) sinematik film üretim hattı. Özel karakterler (people), çoklu dünya dekorları (world), hayvan yaratıklar (creatures) ve otomatik ses/dudak senkronlu (dialogue) scene.json hazırlamak için kullan."
+description: "Modüler 3D (visual-threejs), El Çizimi Boyalı Karakter (visual-charai) ve Karma 2.5D (visual-hybrid) sinematik film üretim hattı. Özel karakterler (people), per-shot görünürlük, masal aksesuarları (actorProps), yaratıklar (creatures) ve otomatik ses/dudak senkronlu (dialogue) job.json hazırlamak için kullan."
 ---
 
-# Sinema Hattı · v2.0 (`visual-charai` · `visual-threejs` · `visual-hybrid`)
+# Sinema Hattı · v2.1 (`visual-charai` · `visual-threejs` · `visual-hybrid`)
 
-Bu protokol; `visual-charai` (2D boyalı paralaks + CharPainted), `visual-threejs` (3D modüler sahne + CharPainted) ve `visual-hybrid` (3D derinlik/ışık + CharPainted + Canvas 2D fırça/bokeh/yaratık karması) adaptörlerinin ortak `scene.json` sözleşmesini tanımlar.
+## 1. Zorunlu `job.json` Zarfı (`node core/cli.mjs run job.json`)
 
-## 1. `scene.json` Temel Yapısı
+CLI her zaman kök düzeyde `{ title, steps: [...] }` zarfı bekler:
 
 ```json
 {
   "title": "Film Başlığı",
-  "duration": 18.0,
-  "fps": 24,
-  "width": 1280,
-  "height": 720,
-  "ambience": "forest",
-  "world": { "preset": "forest_path", "timeOfDay": "morning", "weather": "motes" },
-  "people": { "kirmizi": { ... }, "nene": { ... } },
-  "actors": {
-    "stage": { "width": 1280, "height": 720, "zoom": 185, "at": 700, "ground": 610 },
-    "script": [
-      "film \"Film\" 18s",
-      "actor Kiz = painted kirmizi at 220 facing right",
-      "0.0 Kiz: walk(to=620)"
-    ],
-    "planeWidth": 10.6,
-    "planeHeight": 5.96,
-    "planeZ": 0.15
-  },
-  "creatures": [
+  "steps": [
     {
-      "id": "kurt", "kind": "wolf", "talkActor": "Kurt", "scale": 1.05,
-      "keyframes": [
-        { "t": 0.0, "x": 1120, "y": 610, "facing": -1, "alpha": 0, "moving": 0 },
-        { "t": 4.2, "x": 920, "y": 610, "facing": -1, "alpha": 1, "moving": 1 },
-        { "t": 6.2, "x": 840, "y": 610, "facing": -1, "alpha": 1, "moving": 0 }
-      ]
+      "id": "render",
+      "adapter": "visual-hybrid",
+      "operation": "render",
+      "params": {
+        "format": "mp4",
+        "allowNetwork": true,
+        "scene": {
+          "title": "Film Başlığı",
+          "duration": 18.0,
+          "fps": 24,
+          "width": 1280,
+          "height": 720,
+          "ambience": "forest",
+          "backdrop": "forest_path",
+          "world": { "preset": "forest_path", "timeOfDay": "morning", "weather": "motes" },
+          "people": { ... },
+          "actorProps": {
+            "Kiz": { "hoodColor": "#b81d2b", "basket": true }
+          },
+          "actors": {
+            "stage": { "width": 1280, "height": 720, "zoom": 185, "at": 700, "ground": 610 },
+            "visible": { "Nene": [13.5, 18.0] },
+            "script": [
+              "film \"Film\" 18s",
+              "actor Kiz = painted kirmizi at 180 facing right",
+              "actor Nene = painted nene at 1010 facing left",
+              "0.0 Kiz: walk(to=510)",
+              "11.8 Kiz: walk(to=860)",
+              "14.8 Nene: wave()"
+            ],
+            "planeWidth": 10.6,
+            "planeHeight": 5.96,
+            "planeZ": 0.15
+          },
+          "creatures": [
+            {
+              "id": "kurt", "kind": "wolf", "talkActor": "Kurt", "scale": 1.05,
+              "keyframes": [
+                { "t": 0.0, "x": 1160, "y": 610, "facing": -1, "alpha": 0, "moving": 0 },
+                { "t": 3.4, "x": 1080, "y": 610, "facing": -1, "alpha": 0, "moving": 0 },
+                { "t": 4.2, "x": 960, "y": 610, "facing": -1, "alpha": 1, "moving": 1 },
+                { "t": 5.6, "x": 815, "y": 610, "facing": -1, "alpha": 1, "moving": 0 },
+                { "t": 12.6, "x": 815, "y": 610, "facing": -1, "alpha": 1, "moving": 0 },
+                { "t": 13.3, "x": 860, "y": 610, "facing": -1, "alpha": 0, "moving": 0 }
+              ]
+            }
+          ],
+          "dialogue": [
+            { "id": "L1", "actor": "Kurt", "speaker": "Kurt", "text": "...", "start": 5.8, "maxEnd": 9.3, "voice": "tr-TR-AhmetNeural", "rate": "+6%", "pitch": "-16Hz", "style": "firm" },
+            { "id": "L2", "actor": "Kiz", "speaker": "Kırmızı Başlıklı Kız", "text": "...", "start": 9.7, "maxEnd": 12.4, "voice": "tr-TR-EmelNeural", "rate": "+4%", "pitch": "+8Hz", "style": "calm" },
+            { "id": "L3", "actor": "Nene", "speaker": "Anneanne", "text": "...", "start": 14.8, "maxEnd": 17.4, "voice": "tr-TR-EmelNeural", "rate": "-4%", "pitch": "-6Hz", "style": "calm" }
+          ],
+          "shots": [ ... ]
+        }
+      }
     }
-  ],
-  "dialogue": [
-    { "id": "L1", "actor": "Kurt", "speaker": "Kurt", "text": "...", "start": 6.8, "voice": "tr-TR-AhmetNeural", "rate": "+8%", "pitch": "-16Hz", "style": "firm" },
-    { "id": "L2", "actor": "Kiz", "speaker": "Kırmızı Başlıklı Kız", "text": "...", "start": 10.8, "voice": "tr-TR-EmelNeural", "rate": "+4%", "pitch": "+8Hz", "style": "calm" }
-  ],
-  "shots": [
-    { "name": "Geniş orman yürüyüşü", "t0": 0.0, "t1": 4.5, "camFrom": [-2.2, 1.9, 11.4], "camTo": [-0.5, 1.85, 10.0], "lookFrom": [-1.2, 1.65, 0.0], "lookTo": [0.2, 1.65, 0.0], "lens": 35, "worldPreset": "forest_path" },
-    { "name": "Alacakaranlık kulübe", "t0": 13.5, "t1": 18.0, "camFrom": [0.2, 1.9, 11.2], "camTo": [1.2, 1.85, 9.6], "lookFrom": [0.6, 1.65, 0.0], "lookTo": [1.6, 1.65, 0.0], "lens": 38, "worldPreset": "twilight_cottage" }
   ]
 }
 ```
 
-## 2. Kritik Kurallar (Hata Yapmamak İçin!)
+## 2. Kritik Kurallar ve Güvenli Parametreler
 
-1. **Modüler Dünya & Plan Bazlı Dekor Değişimi:**
-   - Desteklenen `world.preset` / `shot.worldPreset` değerleri: `forest_path`, `twilight_cottage`, `street_rain`, `historic_square`, `interior_hearth`.
-   - Bir film içinde farklı planlarda `shot.worldPreset` değiştirerek mekan geçişi yapabilirsin (ör. ormandan alacakaranlık kulübeye kesme!).
-2. **Özel Karakter (`people`) Şeması (`CharPainted.check`):**
-   - `name`: yalnızca küçük harf/rakam (`/^[a-z][a-z0-9]*$/`, Türkçe karakter yok; ör. `"kirmizi"`, `"nene"`).
-   - Zorunlu alanlar: `body` (`age: "child"|"teen"|"adult"|"old"`, `height: 0.9..2.05`, `weight: 0..1`), `manner` (`energy: 0..1`, `weight: 0..1`), `skin` (`"#rrggbb"`), `face` (`eyes: { color: "brown"|"green"|"blue"|"grey" }`), `hair` (`style: "braid"|"bun"|"bob"|"curly"|"long"|"swept"|"crop"|"ponytail"|"messy"|"puffs"`, `color`), `wear`.
-   - `wear` kuralları: `shirt` (`{ color, sleeves: "short"|"rolled"|"long" }`) ve `shoes` (`{ style: "boot"|"shoe", color }`) ZORUNLUDUR; ayrıca `trousers` veya `skirt` gerekir. **`cowl`, `shawl`, `hood` alanlarından EN FAZLA BİRİ aynı anda kullanılabilir!** `bag` kullanılırsa `strap` de verilmelidir.
-3. **Otomatik Ses ve Kare Hassasiyetinde Dudak Senkronu:**
-   - `dialogue` dizisi verildiğinde motor (`core/stage.mjs` + `core/lipsync.mjs`) otomatik olarak Edge TTS sesini üretir, WAV sinyalinden gerçek sessizlik kapılı vizem (`CharTracks`) çıkarır, `CharPainted` aktörüne `say(..., track=...)` enjekte eder, hayvan yaratığın (`creatures[].talkActor`) çenesini senkronlar, altyazıları hizalar ve sesi MP4'e miksler!
-   - **ASLA** `actors.script` içine elle `say(...)` yazıp `dialogue` ile çakıştırma; tüm konuşmaları `dialogue` dizisinde tanımla!
-   - Replik başlangıç (`start`) saatlerini plan sınırlarına oturt ve iki replik arasında en az `0.4s` nefes boşluğu bırak.
-4. **Kamera ve Kadraj Geometrisi (`shots`):**
-   - `actors.stage.at` (varsayılan `700`) sahnenin X=0 eksenine denk gelir (`1 metre ≈ 185–200 px` ve `planeWidth ≈ 10.6 m`).
-   - Karakterin X konumu `x_stage` ise 3D dünyada yaklaşık `worldX ≈ (x_stage - stage.at) / stage.zoom * (planeWidth / (width / stage.zoom))` yani `x_stage=220` sol taraf (`worldX ≈ -3.6`), `x_stage=700` orta (`worldX = 0`), `x_stage=1080` sağ (`worldX ≈ +2.8`) olur.
-   - **Geniş plan:** `camZ = 10.5..12.2`, `lens = 35..38`
-   - **Orta plan / İkili karşılaşma:** `camZ = 6.8..8.2`, `lens = 45..50`
-   - **Yakın plan (konuşan karakter yüzü):** `camZ = 3.8..4.8`, `lookY = 1.4..1.75` (çocuk için `~1.15`, yetişkin için `~1.55`), `lens = 55..65`
-   - `visual-charai` için `backdrop: "forest_path"` (veya `world: { preset: ... }`) ver; aksi hâlde şeffaf arka planlı PNG/sprite modunda çalışır.
-
-## 3. Çalıştırma (CLI)
-```powershell
-node core/cli.mjs run job.json
-```
-İş JSON’unda `adapter`: `"visual-charai"`, `"visual-threejs"` veya `"visual-hybrid"`, `operation`: `"render"`, `params`: `{ "format": "mp4", "allowNetwork": true, "scene": { ... } }`.
+1. **Aktör Görünürlüğü (Sahne Mantığı):**
+   - Hikâyenin başında sahnede olmaması gereken karakterleri (ör. ormandaki anneanne!) **MUTLAKA** `actors.visible: { "Nene": [13.5, 18.0] }` veya ilgili planda `shot.hideActors: ["Nene"]` ile gizle!
+   - `actors.script` içindeki diyalog sonrası yürüyüş komutları (`11.8 Kiz: walk(to=860)`) artık motor tarafından otomatik kronolojik sıraya dizilir — kurdu geride bırakma ve kulübeye yürüyüşü gerçekten oynat!
+2. **Özel Karakter (`people`) & Aksesuarlar (`actorProps`):**
+   - Her karakter objesinde `"name"` alanı anahtar adıyla aynı ve küçük harf olmalıdır (`"name": "kirmizi"`).
+   - `wear.skirt` için `length` ver (`0.9..1.75`, ör. çocuk için `1.15`, yaşlı için `1.65`; unutulsa bile motor `1.25` atar).
+   - `wear.hood`, `wear.cloak`, `wear.strap`, `wear.bag` düz `#rrggbb` string'dir. `wear.shawl` ise `{ "color": "#...", "trim": "#..." }` objesidir. `hood`/`shawl`/`cowl` alanlarından en fazla biri kullanılır.
+   - Masal başlığı (kafayı saran gerçek kukuleta) ve elde sallanan hasır sepet için **`actorProps: { "Kiz": { "hoodColor": "#b81d2b", "basket": true } }`** ekle!
+3. **Diyalog & Dudak Senkronu (`dialogue`):**
+   - Geçerli `style` değerleri: `"calm" | "excited" | "whisper" | "firm" | "conv" | "plain"`.
+   - Motor ses başı/sonu sessizliğini kırpar, her repliği kendi `shot.t1` (veya `maxEnd`) sınırına otomatik sığdırır, üst üste binmeyi önler ve 50Hz ses-kapılı vizem (`CharTracks`) enjekte eder.
+   - `actors.script` içine ayrıca elle `say(...)` YAZMA.
+4. **Güvenli Kamera Kadrajı (`shots`, kafa kesilmemesi ve lead-room için):**
+   - `actors.stage.at = 700`, `zoom = 185`, `ground = 610`. Sahnedeki `x_stage` değerinin 3B dünya karşılığı yaklaşık `worldX = (x_stage - 700) / 120.7` metredir (`x=180 → -4.3`, `x=510 → -1.57`, `x=815 → +0.95`, `x=1010 → +2.57`).
+   - **Geniş plan (yürüyüş / kuruluş):** `camZ = 10.6..11.8`, `camY = 1.8..2.0`, `lookY = 1.45..1.65`, `lens = 35..38`.
+   - **Orta karşılaşma planı:** `camZ = 7.4..8.4`, `camY = 1.65`, `lookY = 1.45`, `lens = 45`.
+   - **Yakın konuşma planı (Kafa asla kesilmesin!):** `camZ = 4.8..5.6`, `camY = 1.55`, `lookY = 1.45` (çocuk için `1.35`, kurt için `1.10`, yetişkin için `1.55`), `lens = 50..56`.
+   - **Bakış boşluğu (Lead Room):** Sağa bakan karakteri ekranın hafif soluna (`lookX = actorWorldX + 0.5`), sola bakan karakteri ekranın hafif sağına (`lookX = actorWorldX - 0.5`) yerleştir!
+   - Farklı mekan geçişlerinde `shot.worldPreset` kullan: `"forest_path"` → `"twilight_cottage"` (diğer presetler: `"street_rain"`, `"interior_hearth"`, `"historic_square"`).

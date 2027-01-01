@@ -2,7 +2,7 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Media Engine · Painterly CharAI 2D Cinema Stage</title>
+<title>Media Engine · Painterly CharAI 2D Cinema Stage v2</title>
 <style>
   html, body { margin: 0; background: #000; overflow: hidden; }
   #stage { position: absolute; inset: 0; width: 1280px; height: 720px; display: block; }
@@ -36,13 +36,38 @@
   const charCanvas = document.getElementById('char-raw'); charCanvas.width = W; charCanvas.height = H;
 
   const stCfg = sceneCfg.actors.stage || {};
-  const charFilm = CharPainted.film(sceneCfg.actors.script.join('\n'), {
-    width: W, height: H,
-    background: 'none',
-    people: sceneCfg.people || {},
-    view: { zoom: stCfg.zoom || 195, at: stCfg.at ?? 700, ground: stCfg.ground || 610 },
+  const zoomPx = stCfg.zoom || 195;
+  const atPx = stCfg.at ?? 700;
+  const groundPx = stCfg.ground || 610;
+  const actorVisible = sceneCfg.actors.visible || {};
+  const actorProps = sceneCfg.actorProps || {};
+
+  // Compile per-actor CharPainted films so each actor has independent visibility, fairytale props & lighting!
+  function splitActorScripts(lines) {
+    const filmLine = lines.find(l => /^\s*film\b/.test(l)) || `film "Scene" ${DUR}s`;
+    const actors = [];
+    for (const l of lines) {
+      const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(l);
+      if (m) actors.push({ name: m[1], decl: l, cmds: [] });
+    }
+    const byName = new Map(actors.map(a => [a.name, a]));
+    for (const l of lines) {
+      const m = /^\s*\d+(?:\.\d+)?\s+([A-Za-z][\w-]*)\s*:/.exec(l);
+      if (m && byName.has(m[1])) byName.get(m[1]).cmds.push(l);
+    }
+    return actors.map(a => ({ name: a.name, script: [filmLine, a.decl, ...a.cmds].join('\n') }));
+  }
+
+  const actorEntries = splitActorScripts(sceneCfg.actors.script || []).map(entry => {
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const film = CharPainted.film(entry.script, {
+      width: W, height: H, background: 'none',
+      people: sceneCfg.people || {},
+      view: { zoom: zoomPx, at: atPx, ground: groundPx },
+    });
+    return { name: entry.name, canvas: c, film };
   });
-  window.CHAR_PROBLEMS = charFilm.problems || [];
+  window.CHAR_PROBLEMS = actorEntries.flatMap(e => e.film.problems || []);
 
   const clamp01 = x => Math.max(0, Math.min(1, x));
   const lerpN = (a, b, k) => a + (b - a) * k;
@@ -51,8 +76,48 @@
     for (const s of sceneCfg.shots) if (t < s.t1) return s;
     return sceneCfg.shots[sceneCfg.shots.length - 1];
   }
+  function isActorVisible(name, t, sh) {
+    if (sh?.hideActors?.includes(name)) return false;
+    const range = actorVisible[name];
+    if (range && (t < range[0] - 0.001 || t > range[1] + 0.001)) return false;
+    return true;
+  }
+  function jointToPx(j, pt) {
+    const atM = atPx / 300;
+    const cx = W * 0.5 + (j.x - atM) * zoomPx;
+    return [cx + pt[0] * zoomPx, groundPx - pt[1] * zoomPx];
+  }
 
-  // ---------- Pre-rendered Multi-Plane Painterly 2D Canvas Worlds ----------
+  function drawActorPropsOverlay(c, entry, t) {
+    const props = actorProps[entry.name];
+    if (!props) return;
+    const j = entry.film.joints(entry.name, t);
+    if (!j) return;
+    const sc = (j.size?.head || 0.22) * zoomPx / 42;
+    if (props.hoodColor && j.head) {
+      const [hx, hy] = jointToPx(j, j.head);
+      const s = Math.max(0.65, sc);
+      c.save(); c.translate(hx, hy);
+      Cinema.paint.mass(c, [
+        [-22 * s, 14 * s], [-26 * s, -12 * s], [-10 * s, -30 * s],
+        [10 * s, -28 * s], [20 * s, -14 * s], [10 * s, -19 * s],
+        [-7 * s, -15 * s], [-13 * s, 7 * s], [-2 * s, 18 * s], [-16 * s, 21 * s],
+      ], props.hoodColor, { seed: 801, rimColor: '#ffd9b0', hatchAlpha: 0.22, inkWidth: 1.4 });
+      c.restore();
+    }
+    if (props.basket && j.arms?.[0]?.wrist) {
+      const [wx, wy] = jointToPx(j, j.arms[0].wrist);
+      const s = Math.max(0.65, sc);
+      c.save(); c.translate(wx, wy + 2 * s); c.rotate(Math.sin(t * 3.4) * 0.05);
+      c.strokeStyle = '#6e4522'; c.lineWidth = 2.6 * s;
+      c.beginPath(); c.arc(0, 8 * s, 11 * s, Math.PI, Math.PI * 2); c.stroke();
+      Cinema.paint.mass(c, [[-11 * s, 10 * s], [-5 * s, 3 * s], [6 * s, 3 * s], [11 * s, 10 * s]], '#e4aa5c', { seed: 810, inkWidth: 1.0 });
+      Cinema.paint.mass(c, [[-14 * s, 9 * s], [14 * s, 9 * s], [11 * s, 26 * s], [-11 * s, 26 * s]], '#9d6a3b', { seed: 811, hatchAlpha: 0.28, hatchGap: 4.5, inkWidth: 1.2 });
+      c.restore();
+    }
+  }
+
+  // ---------- Rich Multi-Plane Painterly 2D Storybook Worlds ----------
   const layers = {};
 
   function buildForestLayers() {
@@ -66,15 +131,13 @@
     const far = document.createElement('canvas'); far.width = W + 420; far.height = H;
     {
       const c = far.getContext('2d'); const R = rng(301);
-      // Distant misty ridge
       const ridge = [[0, H], [0, 390]];
       for (let x = 0; x <= far.width; x += 90) ridge.push([x, 385 + Math.sin(x * 0.008) * 32 + (R() - 0.5) * 18]);
       ridge.push([far.width, H]);
       Cinema.paint.mass(c, ridge, '#698074', { seed: 302, inkWidth: 0, hatchAlpha: 0.08 });
       for (let x = 30; x < far.width; x += 110) {
         const th = 220 + R() * 140;
-        c.fillStyle = 'rgba(72,94,82,0.58)';
-        c.fillRect(x - 10, 520 - th, 20, th);
+        c.fillStyle = 'rgba(72,94,82,0.58)'; c.fillRect(x - 10, 520 - th, 20, th);
         Cinema.paint.canopy(c, x, 500 - th, 85 + R() * 30, 62 + R() * 20, ['#4d695e', '#5d7c6e', '#769682', null], 310 + x);
       }
     }
@@ -84,25 +147,22 @@
       for (let x = 70; x < mid.width; x += 175) {
         const th = 280 + R() * 120;
         const trunkPts = [[x - 22, 575], [x - 15, 575 - th * 0.55], [x - 11, 575 - th], [x + 12, 575 - th], [x + 18, 575 - th * 0.5], [x + 28, 575]];
-        Cinema.paint.mass(c, trunkPts, '#5c3c27', { seed: 410 + x, inkWidth: 1.5, rimColor: '#c9a06a', hatchAlpha: 0.24 });
+        Cinema.paint.mass(c, trunkPts, '#5c3c27', { seed: 410 + x, inkWidth: 1.4, rimColor: '#c9a06a', hatchAlpha: 0.24 });
         Cinema.paint.canopy(c, x, 560 - th, 118 + R() * 32, 84 + R() * 24, ['#233e27', '#355934', '#557d47', '#d8d488'], 450 + x);
       }
     }
     const ground = document.createElement('canvas'); ground.width = W + 720; ground.height = H;
     {
       const c = ground.getContext('2d'); const R = rng(501);
-      const gy = stCfg.ground || 610;
-      const g = c.createLinearGradient(0, gy - 85, 0, H);
+      const g = c.createLinearGradient(0, groundPx - 85, 0, H);
       g.addColorStop(0, '#3a5732'); g.addColorStop(0.55, '#2b4425'); g.addColorStop(1, '#182917');
-      c.fillStyle = g; c.fillRect(0, gy - 85, ground.width, H - (gy - 85));
-      // Winding warm earth path right under actor ground line
+      c.fillStyle = g; c.fillRect(0, groundPx - 85, ground.width, H - (groundPx - 85));
       const pathPts = [];
-      for (let x = 0; x <= ground.width; x += 60) pathPts.push([x, gy - 26 + Math.sin(x * 0.005) * 6]);
-      for (let x = ground.width; x >= 0; x -= 60) pathPts.push([x, gy + 42 + Math.sin(x * 0.005) * 6]);
+      for (let x = 0; x <= ground.width; x += 60) pathPts.push([x, groundPx - 26 + Math.sin(x * 0.005) * 6]);
+      for (let x = ground.width; x >= 0; x -= 60) pathPts.push([x, groundPx + 42 + Math.sin(x * 0.005) * 6]);
       Cinema.paint.mass(c, pathPts, '#c59d6c', { seed: 510, inkWidth: 0, hatchAlpha: 0.14, shadeColor: '#84603c' });
-      // Botanical poppies & tufts
       for (let x = 40; x < ground.width; x += 75 + R() * 55) {
-        plant(c, x, gy - 28 + (R() - 0.5) * 14, 22 + R() * 12, 2, 520 + x, { stem: '#2b4b28', leaf: '#476e3b', flower: R() > 0.4 ? '#df4b3c' : '#f2cf6c', width: 1.4 });
+        plant(c, x, groundPx - 28 + (R() - 0.5) * 14, 22 + R() * 12, 2, 520 + x, { stem: '#2b4b28', leaf: '#476e3b', flower: R() > 0.4 ? '#df4b3c' : '#f2cf6c', width: 1.4 });
       }
     }
     const fg = document.createElement('canvas'); fg.width = W + 920; fg.height = H;
@@ -118,53 +178,70 @@
   function buildCottageLayers() {
     const sky = document.createElement('canvas'); sky.width = W; sky.height = H;
     {
-      const c = sky.getContext('2d');
+      const c = sky.getContext('2d'); const R = rng(701);
       const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#141d32'); g.addColorStop(0.48, '#3f475e'); g.addColorStop(0.8, '#c57e50'); g.addColorStop(1, '#e8ae72');
+      g.addColorStop(0, '#121b30'); g.addColorStop(0.46, '#3b445c'); g.addColorStop(0.78, '#c47c4f'); g.addColorStop(1, '#e8ae72');
       c.fillStyle = g; c.fillRect(0, 0, W, H);
+      for (let i = 0; i < 38; i++) {
+        c.fillStyle = `rgba(255,244,212,${(0.25 + R() * 0.6).toFixed(2)})`;
+        c.beginPath(); c.arc(R() * W, 35 + R() * 210, 0.9 + R() * 1.4, 0, Math.PI * 2); c.fill();
+      }
     }
     const far = document.createElement('canvas'); far.width = W + 300; far.height = H;
     {
       const c = far.getContext('2d');
-      for (let x = 40; x < far.width; x += 130) {
+      for (let x = 40; x < far.width; x += 125) {
         Cinema.paint.canopy(c, x, 370, 95, 76, ['#152520', '#21362d', '#314c3d', null], 710 + x);
       }
     }
     const ground = document.createElement('canvas'); ground.width = W + 300; ground.height = H;
     {
-      const c = ground.getContext('2d'); const gy = stCfg.ground || 610;
+      const c = ground.getContext('2d'); const R = rng(730);
       const g = c.createLinearGradient(0, 420, 0, H);
       g.addColorStop(0, '#2a4128'); g.addColorStop(1, '#142014');
       c.fillStyle = g; c.fillRect(0, 420, ground.width, H - 420);
-      // Warm hand-painted stone cottage on right
-      const cx = 960, cy = gy - 16;
-      Cinema.paint.mass(c, [[cx - 170, cy], [cx - 165, cy - 220], [cx + 165, cy - 220], [cx + 172, cy]], '#bfa685', { seed: 740, inkWidth: 2, hatchAlpha: 0.22 });
-      Cinema.paint.mass(c, [[cx - 210, cy - 212], [cx, cy - 355], [cx + 215, cy - 212]], '#6c3424', { seed: 742, inkWidth: 2, hatchAlpha: 0.25 });
-      // Glowing open doorway + window
-      Cinema.paint.mass(c, [[cx - 105, cy], [cx - 105, cy - 135], [cx - 60, cy - 155], [cx - 15, cy - 135], [cx - 15, cy]], '#ffe496', { seed: 745, inkWidth: 1.8, hatchAlpha: 0 });
-      Cinema.paint.mass(c, [[cx + 42, cy - 145], [cx + 132, cy - 145], [cx + 132, cy - 72], [cx + 42, cy - 72]], '#ffdf88', { seed: 748, inkWidth: 1.8, hatchAlpha: 0 });
-      // Warm lantern cone spilling onto stepping stones
-      const lg = c.createLinearGradient(cx - 60, cy - 70, cx - 440, gy + 25);
-      lg.addColorStop(0, 'rgba(255,222,138,0.44)'); lg.addColorStop(1, 'rgba(255,190,88,0)');
-      c.fillStyle = lg;
-      c.beginPath(); c.moveTo(cx - 105, cy - 135); c.lineTo(cx - 15, cy - 135); c.lineTo(cx - 210, gy + 45); c.lineTo(cx - 520, gy + 15); c.closePath(); c.fill();
-      // Stepping stones right along actor walk line (y = gy)
-      for (const sx of [310, 440, 575, 705, 830]) {
-        const pts = blob(sx, gy + 2, 46, 14, 760 + sx, { amp: 0.12, n: 18 });
-        Cinema.paint.mass(c, pts, '#cab28c', { seed: 760 + sx, inkWidth: 1.4, hatchAlpha: 0.15 });
+
+      // Rich stone-masonry storybook cottage (NO MS-Paint yellow rectangle!)
+      const cx = 1040, cy = groundPx - 14;
+      Cinema.paint.mass(c, [[cx - 178, cy], [cx - 172, cy - 224], [cx + 172, cy - 224], [cx + 180, cy]], '#b79e7d', { seed: 740, inkWidth: 1.8, hatchAlpha: 0.24 });
+      // Hand-laid fieldstone masonry blocks
+      const sCols = ['#a68d6f', '#c7b090', '#967c60', '#b59c7c'];
+      for (let i = 0; i < 42; i++) {
+        const bx = cx - 156 + R() * 290, by = cy - 208 + R() * 188;
+        const pts = blob(bx, by, 14 + R() * 16, 8 + R() * 7, 741 + i, { amp: 0.14, n: 12 });
+        Cinema.paint.mass(c, pts, sCols[i % 4], { seed: 741 + i, inkWidth: 0.8, inkAlpha: 0.35, hatchAlpha: 0.08 });
+      }
+      // Stone chimney + pitched timber-eave slate roof
+      Cinema.paint.mass(c, [[cx + 76, cy - 292], [cx + 114, cy - 292], [cx + 118, cy - 205], [cx + 72, cy - 205]], '#7c6958', { seed: 743, inkWidth: 1.5 });
+      Cinema.paint.mass(c, [[cx - 216, cy - 214], [cx, cy - 360], [cx + 220, cy - 214], [cx + 190, cy - 202], [cx - 190, cy - 202]], '#622e20', { seed: 744, inkWidth: 1.9, hatchAlpha: 0.28, rimColor: '#d98a52' });
+      // Arched glowing doorway + swung wooden door + mullioned window
+      Cinema.paint.mass(c, [[cx - 112, cy], [cx - 112, cy - 134], [cx - 66, cy - 156], [cx - 20, cy - 134], [cx - 20, cy]], '#ffe496', { seed: 745, inkWidth: 1.8, hatchAlpha: 0 });
+      Cinema.paint.mass(c, [[cx - 112, cy - 130], [cx - 84, cy - 120], [cx - 84, cy], [cx - 112, cy]], '#5e3620', { seed: 746, inkWidth: 1.5 });
+      Cinema.paint.mass(c, [[cx + 38, cy - 146], [cx + 132, cy - 146], [cx + 132, cy - 72], [cx + 38, cy - 72]], '#ffdf88', { seed: 748, inkWidth: 1.8, hatchAlpha: 0 });
+      c.strokeStyle = '#3f2618'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(cx + 85, cy - 146); c.lineTo(cx + 85, cy - 72); c.moveTo(cx + 38, cy - 109); c.lineTo(cx + 132, cy - 109); c.stroke();
+      // Hanging wrought-iron glowing lantern beside doorway
+      c.strokeStyle = '#241a16'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(cx - 16, cy - 138); c.lineTo(cx + 6, cy - 138); c.lineTo(cx + 6, cy - 122); c.stroke();
+      const lg = c.createRadialGradient(cx + 6, cy - 114, 4, cx + 6, cy - 114, 150);
+      lg.addColorStop(0, 'rgba(255,232,146,0.75)'); lg.addColorStop(0.35, 'rgba(255,190,90,0.24)'); lg.addColorStop(1, 'rgba(255,170,70,0)');
+      c.fillStyle = lg; c.beginPath(); c.arc(cx + 6, cy - 114, 150, 0, Math.PI * 2); c.fill();
+      Cinema.paint.mass(c, [[cx - 2, cy - 122], [cx + 14, cy - 122], [cx + 12, cy - 104], [cx, cy - 104]], '#fff2b0', { seed: 749, inkWidth: 1.5, inkColor: '#2c1e16', hatchAlpha: 0 });
+
+      // Stepping stones along actor walk path
+      for (const sx of [320, 460, 600, 740, 880]) {
+        const pts = blob(sx, groundPx + 2, 46, 13, 760 + sx, { amp: 0.12, n: 18 });
+        Cinema.paint.mass(c, pts, '#cab28c', { seed: 760 + sx, inkWidth: 1.3, hatchAlpha: 0.14 });
       }
     }
     return { sky, far, mid: null, ground, fg: null };
   }
 
   function getWorld(preset) {
-    if (!layers[preset]) {
-      layers[preset] = preset === 'twilight_cottage' ? buildCottageLayers() : buildForestLayers();
-    }
+    if (!layers[preset]) layers[preset] = preset === 'twilight_cottage' ? buildCottageLayers() : buildForestLayers();
     return layers[preset];
   }
 
-  // Creature helper (same biomechanical wolf as hybrid stage)
   function evalCreatureKey(kf, t) {
     if (t <= kf[0].t) return kf[0];
     for (let i = 0; i < kf.length - 1; i++) {
@@ -172,8 +249,7 @@
         const a = kf[i], b = kf[i + 1];
         const u = ease((t - a.t) / Math.max(0.001, b.t - a.t));
         return {
-          x: lerpN(a.x, b.x, u),
-          y: lerpN(a.y ?? (stCfg.ground || 610), b.y ?? (stCfg.ground || 610), u),
+          x: lerpN(a.x, b.x, u), y: lerpN(a.y ?? groundPx, b.y ?? groundPx, u),
           facing: u < 0.5 ? (a.facing ?? -1) : (b.facing ?? a.facing ?? -1),
           alpha: lerpN(a.alpha ?? 1, b.alpha ?? 1, u),
           scale: lerpN(a.scale ?? 1, b.scale ?? 1, u),
@@ -191,34 +267,6 @@
     }
     return Cinema.visemeAt([], 0);
   }
-  function drawWolf(c, cr, st, t) {
-    if ((st.alpha ?? 1) <= 0.01) return;
-    const sc = (st.scale ?? 1) * (cr.scale ?? 1), f = st.facing ?? -1, gy = st.y ?? (stCfg.ground || 610);
-    const vis = cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : { open: 0 };
-    const jaw = vis.open || 0;
-    const gait = Cinema.gaitQuadruped({ worldX: st.x, originX: cr.keyframes[0].x, groundY: () => gy, facing: f, scale: sc, moving: st.moving ?? 0, bodyLen: 92, legLen: 54 });
-    const coat = cr.color || '#3c434d', dark = '#222830';
-    c.save(); c.globalAlpha *= (st.alpha ?? 1);
-    c.fillStyle = 'rgba(12,16,14,0.34)'; c.beginPath(); c.ellipse(st.x, gy + 2 * sc, 58 * sc, 8 * sc, 0, 0, Math.PI * 2); c.fill();
-    const leg = (h, p, col, front, sd) => {
-      const m = [(h[0] + p.x) * 0.5 + (front ? -6 : 9) * f * sc, (h[1] + p.y) * 0.5 - 2 * sc];
-      Cinema.paint.limb(c, h, m, 9 * sc, 6 * sc, col, { seed: sd });
-      Cinema.paint.limb(c, m, [p.x, p.y - 3 * sc], 5.5 * sc, 4 * sc, col, { seed: sd + 1 });
-    };
-    leg(gait.haunch, gait.backFar, dark, false, 11); leg(gait.shoulder, gait.frontFar, dark, true, 13);
-    const hx = gait.haunch[0], hy = gait.haunch[1], sx = gait.shoulder[0], sy = gait.shoulder[1];
-    Cinema.paint.mass(c, [[hx - 12 * f * sc, hy - 14 * sc], [(hx + sx) * 0.5, hy - 21 * sc], [sx + 14 * f * sc, sy - 20 * sc], [sx + 18 * f * sc, sy + 12 * sc], [hx - 8 * f * sc, hy + 14 * sc]], coat, { seed: 18, rimColor: '#98a6b5', hatchAlpha: 0.22 });
-    leg(gait.haunch, gait.backNear, coat, false, 21); leg(gait.shoulder, gait.frontNear, coat, true, 23);
-    c.save(); c.translate(sx + 18 * f * sc, sy - 18 * sc); c.scale(f * sc, sc);
-    c.save(); c.translate(-2, 4); c.rotate(jaw * 0.44);
-    Cinema.paint.mass(c, [[0, -3], [36, -2], [32, 8], [4, 10], [-4, 4]], '#7e8894', { seed: 30 });
-    c.restore();
-    Cinema.paint.mass(c, [[-20, 6], [-18, -16], [4, -22], [22, -12], [44, -4], [42, 4], [14, 5], [-4, 10]], coat, { seed: 32, rimColor: '#b3c0ce' });
-    Cinema.paint.mass(c, [[-14, -14], [-8, -46], [5, -17]], coat, { seed: 35 });
-    Cinema.paint.mass(c, [[6, -10], [13, -15], [21, -8], [13, -4]], cr.eyeColor || '#f2b134', { seed: 38, hatchAlpha: 0 });
-    c.fillStyle = '#140e09'; c.beginPath(); c.ellipse(14, -9.5, 1.8, 3.4, 0, 0, Math.PI * 2); c.fill();
-    c.restore(); c.restore();
-  }
 
   function renderFrame(t) {
     t = Math.max(0, Math.min(DUR - 0.001, t));
@@ -227,92 +275,101 @@
     const preset = sh.worldPreset || WORLD.preset || 'forest_path';
     const L = getWorld(preset);
 
-    // Derive cinematic 2D camera zoom & pan from shot lens & camera coordinates
     const camZ = lerpN(sh.camFrom[2], sh.camTo[2], u);
     const camX = lerpN(sh.camFrom[0], sh.camTo[0], u);
     const lookX = lerpN(sh.lookFrom[0], sh.lookTo[0], u);
     const lookY = lerpN(sh.lookFrom[1], sh.lookTo[1], u);
-    const zoom = clamp01((13.5 - camZ) / 9.5) * 0.85 + 1.0; // closer camera -> tighter medium/close-up!
-    const panPx = (camX + lookX) * 42;
-    const focusX = W * 0.5 + lookX * 92;
-    const focusY = H * 0.52 - (lookY - 1.65) * 110;
+    const zoom = clamp01((13.0 - Math.max(4.8, camZ)) / 9.2) * 0.72 + 1.0;
+    const panPx = (camX + lookX) * 34;
+    const focusX = clamp01((W * 0.5 + lookX * 78) / W) * W;
+    const focusY = Math.min(H * 0.54, Math.max(H * 0.42, H * 0.52 - (lookY - 1.55) * 90));
 
-    // Render CharPainted actors + creatures to offscreen canvas
+    // Render visible actors + creatures + scene lighting tint
     const cctx = charCanvas.getContext('2d');
     cctx.clearRect(0, 0, W, H);
-    charFilm.draw(charCanvas, t);
+    for (const entry of actorEntries) {
+      if (!isActorVisible(entry.name, t, sh)) continue;
+      entry.film.draw(entry.canvas, t);
+      const j = entry.film.joints(entry.name, t);
+      if (j) {
+        const [ax] = jointToPx(j, [0, 0]);
+        cctx.fillStyle = 'rgba(10,14,12,0.34)';
+        cctx.beginPath(); cctx.ellipse(ax, groundPx + 2, 34, 7, 0, 0, Math.PI * 2); cctx.fill();
+      }
+      cctx.drawImage(entry.canvas, 0, 0);
+      drawActorPropsOverlay(cctx, entry, t);
+    }
     for (const cr of sceneCfg.creatures || []) {
-      if (cr.kind === 'wolf') drawWolf(cctx, cr, evalCreatureKey(cr.keyframes, t), t);
+      const st = evalCreatureKey(cr.keyframes, t);
+      if ((st.alpha ?? 1) <= 0.01) continue;
+      if (cr.kind === 'wolf') {
+        const sc = (st.scale ?? 1) * (cr.scale ?? 1);
+        const gy = st.y ?? groundPx;
+        const gait = Cinema.gaitQuadruped({ worldX: st.x, originX: cr.keyframes[0].x, groundY: () => gy, facing: st.facing ?? -1, scale: sc, moving: st.moving ?? 0, bodyLen: 94, legLen: 56 });
+        Cinema.drawWolf(cctx, gait, { t, color: cr.color || '#3b424d', eyeColor: cr.eyeColor || '#f4b538', viseme: cr.talkActor ? getTalkVisemeForActor(cr.talkActor, t) : null, alpha: st.alpha ?? 1 });
+      }
+    }
+    if (preset === 'twilight_cottage') {
+      cctx.save(); cctx.globalCompositeOperation = 'source-atop';
+      const g = cctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, 'rgba(26,38,68,0.28)'); g.addColorStop(0.65, 'rgba(60,46,38,0.12)'); g.addColorStop(1, 'rgba(255,186,92,0.26)');
+      cctx.fillStyle = g; cctx.fillRect(0, 0, W, H); cctx.restore();
     }
 
     ctx.clearRect(0, 0, W, H);
     ctx.save();
-    ctx.translate(W * 0.5, H * 0.5);
-    ctx.scale(zoom, zoom);
-    ctx.translate(-focusX, -focusY);
-
+    ctx.translate(W * 0.5, H * 0.5); ctx.scale(zoom, zoom); ctx.translate(-focusX, -focusY);
     ctx.drawImage(L.sky, focusX - W * 0.5, focusY - H * 0.5);
-    if (zoom > 1.25) ctx.filter = `blur(${((zoom - 1.2) * 3.5).toFixed(1)}px)`;
+    if (zoom > 1.2) ctx.filter = `blur(${((zoom - 1.15) * 3.2).toFixed(1)}px)`;
     ctx.drawImage(L.far, -panPx * 0.30 - 80, 0);
     if (L.mid) ctx.drawImage(L.mid, -panPx * 0.65 - 120, 0);
     ctx.filter = 'none';
     ctx.drawImage(L.ground, -panPx * 1.0 - 120, 0);
-
-    // Draw biomechanical painted characters + creatures cleanly on the ground plane
     ctx.drawImage(charCanvas, 0, 0);
-
-    // Foreground bokeh framing branches
     if (L.fg) {
       ctx.save(); ctx.filter = 'blur(3px)';
-      ctx.drawImage(L.fg, -panPx * 1.45 - 140, 0);
-      ctx.restore();
+      ctx.drawImage(L.fg, -panPx * 1.45 - 140, 0); ctx.restore();
     }
     ctx.restore();
 
-    // Sunbeams for morning forest
     if (preset === 'forest_path') {
       ctx.save(); ctx.globalCompositeOperation = 'screen';
       for (let i = 0; i < 4; i++) {
         const bx = 180 + i * 265 + Math.sin(t * 0.5 + i) * 14;
         const g = ctx.createLinearGradient(bx, 0, bx + 180, H);
-        g.addColorStop(0, 'rgba(255,238,184,0.18)'); g.addColorStop(1, 'rgba(255,210,120,0)');
+        g.addColorStop(0, 'rgba(255,238,184,0.16)'); g.addColorStop(1, 'rgba(255,210,120,0)');
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.moveTo(bx - 30, 0); ctx.lineTo(bx + 54, 0); ctx.lineTo(bx + 250, H); ctx.lineTo(bx + 115, H); ctx.closePath(); ctx.fill();
       }
       ctx.restore();
     }
 
-    // Painterly paper glaze + vignette + 2.35:1 cinematic framing
-    Cinema.paint.grade(ctx, W, H, {
-      paperAlpha: M.paperGrain ?? 0.14,
-      vignette: 0.35,
-      scopeBar: M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28,
-    });
+    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: M.paperGrain ?? 0.14, vignette: 0.34, scopeBar: barH });
 
-    // Fade in / out
     let black = 0;
     if (t < 0.5) black = 1 - t / 0.5;
     if (t > DUR - 0.7) black = Math.max(black, (t - (DUR - 0.7)) / 0.7);
     if (black > 0) { ctx.fillStyle = `rgba(6,8,10,${clamp01(black)})`; ctx.fillRect(0, 0, W, H); }
 
-    // Literary subtitles synced to audio
-    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
-    for (const cap of sceneCfg.captions || []) {
-      if (t >= cap.t0 && t <= cap.t1) {
-        const a = clamp01(Math.min((t - cap.t0) / 0.22, (cap.t1 - t) / 0.26));
-        ctx.save();
-        ctx.fillStyle = `rgba(8,10,12,${(0.68 * a).toFixed(3)})`;
-        ctx.beginPath(); ctx.roundRect(W / 2 - 420, H - Math.max(barH, 32) - 48, 840, 38, 8); ctx.fill();
-        ctx.fillStyle = `rgba(248,240,224,${a.toFixed(3)})`;
-        ctx.font = 'italic 21px Georgia, "Times New Roman", serif';
-        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(cap.text, W / 2, H - Math.max(barH, 32) - 29);
-        ctx.restore();
-      }
+    const activeCap = (sceneCfg.captions || []).find(cap => t >= cap.t0 && t < cap.t1);
+    if (activeCap) {
+      const a = clamp01(Math.min((t - activeCap.t0) / 0.16, (activeCap.t1 - t) / 0.18));
+      ctx.save();
+      ctx.fillStyle = `rgba(8,10,12,${(0.70 * a).toFixed(3)})`;
+      ctx.beginPath(); ctx.roundRect(W / 2 - 420, H - Math.max(barH, 32) - 46, 840, 36, 8); ctx.fill();
+      ctx.fillStyle = `rgba(248,240,224,${a.toFixed(3)})`;
+      ctx.font = 'italic 20px Georgia, "Times New Roman", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(activeCap.text, W / 2, H - Math.max(barH, 32) - 28);
+      ctx.restore();
     }
   }
 
-  window.PIPELINE = { duration: DUR, fps: FPS, renderAt: renderFrame };
+  window.PIPELINE = {
+    duration: DUR, fps: FPS, renderAt: renderFrame,
+    frameData() { return stageC.toDataURL('image/jpeg', 0.94).split(',')[1]; },
+  };
   renderFrame(0);
   window.PIPELINE_READY = true;
 })();

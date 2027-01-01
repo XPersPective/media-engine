@@ -69,6 +69,7 @@ const shot = z
         'interior_hearth',
       ])
       .optional(),
+    hideActors: z.array(z.string().min(1).max(60)).max(20).optional(),
   })
   .strict()
   .refine((value) => value.t1 > value.t0, 'Shot end must follow start')
@@ -85,6 +86,7 @@ const dialogueLine = z
     speaker: z.string().min(1).max(80).optional(),
     text: z.string().trim().min(1).max(500),
     start: time,
+    maxEnd: time.optional(),
     voice: z.string().regex(/^[\w-]+$/).optional(),
     rate: z.string().regex(/^[+-]\d{1,2}%$/).optional(),
     pitch: z.string().regex(/^[+-]\d{1,3}Hz$/).optional(),
@@ -164,6 +166,18 @@ const scene = z
       .optional(),
     world: worldSpec.optional(),
     people: z.record(z.record(z.unknown())).optional(),
+    actorProps: z
+      .record(
+        z
+          .object({
+            hoodColor: color.optional(),
+            cloakColor: color.optional(),
+            basket: z.boolean().optional(),
+            lantern: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     dialogue: z.array(dialogueLine).max(40).optional(),
     creatures: z.array(creatureSpec).max(16).optional(),
     mood: z
@@ -198,6 +212,7 @@ const scene = z
           .partial()
           .strict(),
         script,
+        visible: z.record(z.tuple([time, time])).optional(),
         planeWidth: positive,
         planeHeight: positive,
         planeZ: coordinate,
@@ -249,6 +264,67 @@ const routes = new Map([
   ['/engines/cinema.js', [path.join(engineDir, 'cinema.js'), 'text/javascript']],
 ])
 
+/**
+ * Sanitize and fill required numeric defaults in CharPainted `people` specs
+ * so omitted `skirt.length`, `apron.length`, `coat.length`, `shawl.trim`, or `name`
+ * NEVER produce NaN pelvis/skirt dropouts or runtime crashes!
+ */
+function sanitizePeople(people) {
+  if (!people || typeof people !== 'object') return undefined
+  const out = {}
+  for (const [key, raw] of Object.entries(people)) {
+    const p = structuredClone(raw)
+    if (!p.name) p.name = key.toLowerCase().replace(/[^a-z0-9]/g, '') || 'person'
+    if (p.wear && typeof p.wear === 'object') {
+      const w = p.wear
+      if (w.skirt && typeof w.skirt === 'object') {
+        if (w.skirt.length === undefined) w.skirt.length = 1.25
+        if (w.skirt.wide === undefined) w.skirt.wide = 1.12
+      }
+      if (w.apron && typeof w.apron === 'object' && w.apron.length === undefined) {
+        w.apron.length = 0.92
+      }
+      if (w.coat && typeof w.coat === 'object' && w.coat.length === undefined) {
+        w.coat.length = 0.95
+      }
+      if (w.shawl && typeof w.shawl === 'object' && !w.shawl.trim) {
+        w.shawl.trim = w.shawl.color || '#c9a892'
+      }
+      if (w.socks && typeof w.socks === 'object' && w.socks.length === undefined) {
+        w.socks.length = 0.55
+      }
+      if (w.hood && typeof w.hood === 'object' && w.hood.color) {
+        w.hood = w.hood.color
+      }
+      if (w.cloak && typeof w.cloak === 'object' && w.cloak.color) {
+        w.cloak = w.cloak.color
+      }
+      // Enforce CharPainted constraint: at most one of hood/shawl/cowl
+      const headWraps = ['hood', 'shawl', 'cowl'].filter((k) => Boolean(w[k]))
+      for (const extra of headWraps.slice(1)) delete w[extra]
+    }
+    out[key] = p
+  }
+  return out
+}
+
+/**
+ * Merge timed CharStage statements chronologically while keeping headers (`film`, `stage`, `actor`) at the top!
+ */
+function mergeScriptChronologically(baseLines, extraTimedLines) {
+  const headers = []
+  const timed = []
+  const pushLine = (line, order) => {
+    const m = /^\s*(\d+(?:\.\d+)?)\s+(.+)$/.exec(line)
+    if (m) timed.push({ t: Number(m[1]), order, line })
+    else headers.push(line)
+  }
+  baseLines.forEach((l, i) => pushLine(l, i))
+  extraTimedLines.forEach((l, i) => pushLine(l, baseLines.length + i))
+  timed.sort((a, b) => a.t - b.t || a.order - b.order)
+  return [...headers, ...timed.map((x) => x.line)]
+}
+
 export async function renderSettings(params) {
   const base = JSON.parse(
     await fs.readFile(
@@ -260,6 +336,7 @@ export async function renderSettings(params) {
   const cfg = {
     ...base,
     ...custom,
+    people: sanitizePeople(custom.people),
     duration: params.duration ?? custom.duration ?? base.duration,
     fps: params.fps ?? custom.fps ?? base.fps,
     mood: { ...base.mood, ...custom.mood },
@@ -300,8 +377,9 @@ export async function renderSettings(params) {
 }
 
 /**
- * If scene defines `dialogue` or `ambience`, synthesize audio + frame-accurate
- * viseme tracks (`CharTracks`) and inject `say(..., track=...)` into CharPainted actors.
+ * Synthesize dialogue audio + adaptive audio-gated viseme tracks (`CharTracks`),
+ * fit each line strictly inside its owning shot (NO cutting mid-word!),
+ * and merge `say(...)` chronologically into CharPainted actors!
  */
 async function prepareAudioAndLipsync(settings, ctx) {
   const { cfg, format, allowNetwork } = settings
@@ -311,9 +389,16 @@ async function prepareAudioAndLipsync(settings, ctx) {
     return { audioPath: null, srt: null }
   }
 
+  // Bind each dialogue line's maxEnd to the end of its containing shot so cuts never slice speech!
+  const boundedDialogue = (cfg.dialogue || []).map((ln) => {
+    if (ln.maxEnd !== undefined) return ln
+    const ownerShot = (cfg.shots || []).find((s) => ln.start >= s.t0 - 0.05 && ln.start < s.t1)
+    return ownerShot ? { ...ln, maxEnd: ownerShot.t1 - 0.08 } : ln
+  })
+
   const audioDir = await fs.mkdtemp(path.join(ctx.cwd, 'audio-'))
   const audioData = await buildDialogueAudio({
-    dialogue: cfg.dialogue || [],
+    dialogue: boundedDialogue,
     duration: cfg.duration,
     fps: cfg.fps,
     ambience: cfg.ambience || (cfg.world?.preset === 'forest_path' ? 'forest' : cfg.world?.preset === 'street_rain' ? 'rain' : 'quiet'),
@@ -322,14 +407,12 @@ async function prepareAudioAndLipsync(settings, ctx) {
     allowNetwork,
   })
 
-  // Inject viseme tracks + dialogue timings into scene config for browser stages
   cfg._lipsync = {
     tracks: audioData.tracks,
     envelopes: audioData.envelopes,
     lines: audioData.lines,
   }
 
-  // Auto-inject `say(...)` lines into CharPainted script for any actor declared in script
   const declaredActors = new Set()
   for (const line of cfg.actors?.script || []) {
     const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(line)
@@ -348,11 +431,11 @@ async function prepareAudioAndLipsync(settings, ctx) {
   if (extraScript.length) {
     cfg.actors = {
       ...cfg.actors,
-      script: [...cfg.actors.script, ...extraScript],
+      script: mergeScriptChronologically(cfg.actors.script, extraScript),
     }
   }
 
-  // Populate captions strictly synced to real audio start..end if user didn't pass custom captions
+  // Strictly non-overlapping subtitles synced 1:1 to real audio start..end
   if ((!cfg.captions || !cfg.captions.length) && audioData.lines.length) {
     cfg.captions = audioData.lines.map((l) => ({
       t0: l.start,
@@ -446,6 +529,7 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
     if (diagnostics.length)
       throw new Error('CharPainted script: ' + diagnostics.join('; '))
 
+    const useFastFrame = await page.evaluate(() => typeof window.PIPELINE.frameData === 'function')
     for (let i = 0; i < frames; i++) {
       signal?.throwIfAborted()
       const seconds = format === 'png' ? at : i / cfg.fps
@@ -453,6 +537,12 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
         const frame = await page.evaluate((t) => {
           window.PIPELINE.renderAt(t)
           return window.PIPELINE.framePNG()
+        }, seconds)
+        await fs.writeFile(destination(i), Buffer.from(frame, 'base64'))
+      } else if (useFastFrame && format === 'mp4') {
+        const frame = await page.evaluate((t) => {
+          window.PIPELINE.renderAt(t)
+          return window.PIPELINE.frameData()
         }, seconds)
         await fs.writeFile(destination(i), Buffer.from(frame, 'base64'))
       } else {
@@ -467,8 +557,8 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
   }
 }
 
-export function frameName(i) {
-  return 'f_' + String(i).padStart(4, '0') + '.png'
+export function frameName(i, ext = 'png') {
+  return 'f_' + String(i).padStart(4, '0') + '.' + ext
 }
 
 export async function withFrameDirectory(ctx, callback) {
@@ -550,10 +640,11 @@ export async function saveRender(settings, source, ctx, start = 0, audioInfo = n
 export async function browserRender(mode, params, ctx) {
   const settings = await renderSettings(params)
   const audioInfo = await prepareAudioAndLipsync(settings, ctx)
+  const ext = settings.format === 'mp4' && mode !== 'export_char' ? 'jpg' : 'png'
   return withFrameDirectory(ctx, async (directory) => {
     await renderStageFrames(settings, mode, ctx, (i) =>
-      path.join(directory, frameName(i)),
+      path.join(directory, frameName(i, ext)),
     )
-    return saveRender(settings, path.join(directory, 'f_%04d.png'), ctx, 0, audioInfo)
+    return saveRender(settings, path.join(directory, 'f_%04d.' + ext), ctx, 0, audioInfo)
   })
 }
