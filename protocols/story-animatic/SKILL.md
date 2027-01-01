@@ -1,41 +1,51 @@
 ---
 name: story-animatic
-description: "Bir fikir, edebî pasaj, tarihî olay veya senaryodan özgün karakterli sinematik 2D animatik hazırla. Yerelde, video modeli kullanmadan çalışan sahne önizlemesi, yönetmenlik, ışık ve kamera planı, karakter referansları ve görüntü ya da video modellerine plan bazlı aktarım için kullan. Arayüz animasyonu ve sunumlar kapsam dışıdır."
+description: "Bir fikir, edebî pasaj, tarihî olay veya senaryodan özgün karakterli, biyomekanik yürüyüşlü, dudak senkronlu, sinematik 2D/2.5D animatik hazırla. Yerelde, video modeli kullanmadan yüksek kaliteli yönetmenlik, ışık, kamera planı ve el çizimi fırça estetiği üretmek için kullan."
 ---
 
-# Sinematik animatik · 2.1
+# Sinematik Animatik · v3.0 (Biyomekanik Yürüyüş · Fırça Estetiği · Kare Hassasiyetinde Dudak Senkronu)
 
-Bir paragraf yeter. Kullanıcıdan çekim listesi isteme. Önce izlenebilir bir sahne üret. Filmin başarısını seyircinin ne gördüğü, ne hissettiği ve bunu hangi anda anladığı üzerinden değerlendir. Kullanıcı yalnızca plan veya inceleme istediğinde teslimi buna göre sınırla.
+Bir paragraf yeter. Kullanıcıdan çekim listesi isteme. Filmin başarısını **seyircinin o duyguyu yaşayıp hikâyenin içine girebilmesi** üzerinden değerlendir.
 
-## Yeni (v2.2) — el çizimi fırça kalitesi, gerçek zemin teması, paralaks ve edebî sinema
+## 1. Sistem Zorunlulukları (Asla Atlanmaz!)
 
-- **Gerçek el çizimi fırça ve cel dili (`core.js`, `studio.js`, `cels.js`):**
-  - `core.js`, `studio.js` ve `cels.js` dosyasını HTML'ye gömüp kullanmadan bırakma. Organik formlar için `blob`, `warp`, `plant`; el çizimi değişken basınçlı konturlar için `wob(..., { pressure })`, `makeStroke`/`drawStroke` ve `compileCel`/`drawCel` (`material: 'ink' | 'pencil'`); gölge taraması için `hatch` ve `surface` kullan.
-  - **Yasak:** Çam ağacı için düz üçgen, yüz için boş daire klip-art, her yerde aynı kalınlıkta mekanik vektör çizgisi, tek düz arka plan resmi üzerinde salt `ctx.scale()` ile "kamera hareketi" taklidi.
-- **Çok katmanlı paralaks derinliği:** Gökyüzü/sis (`0.1x`), uzak sırtlar/ağaçlar (`0.35x`), orta plan orman/dekor (`0.7x`), zemin/patika/karakterler (`1.0x`) ve bulanık ön plan dalları/nesneleri (`1.45x`) ayrı katmanlarda kaydır.
-- **Dünya koordinatına kilitli zemin teması ve 2-kemik IK (`solveLimb`):** Yürüyen karakter havada süzülmez ve taşların üstünden kaymaz. Her adımın basan ayağını kesin `groundY(worldX)` veya basamak taşı koordinatına kilitle; kalça ilerlerken savrulan ayağı parabolik `arc()` ile bir sonraki taşa indir. Basan ayağın tam altında koyu dar **temas gölgesi**, ışık yönünün tersine **düşen gölge** ve gövdede **biçim gölgesi** kur.
-- **Edebî anlatım (anlatma, göster):** Görüntüde zaten belli olan eylemi gereksiz "Anlatıcı" dış sesiyle tekrar etme. Sessizlik, rüzgâr/adım/kuş sesi, bakış, duruş ve kısa vurucu diyalogla hikâye kur.
-- **Motor seçimi kuralı:** Özgün hikâyeler, masallar, hayvan karakterler, özel mekânlar (orman, kulübe, köy) ve el çizimi 2B estetik için **her zaman `visual-canvas2d` (`core.js` + `studio.js` + `cels.js` + `export.cjs`)** kullan. `visual-threejs` / `visual-blender` / `visual-charai` mevcut hâliyle sokak-yağmur sahnesi ve hazır insan karakterleri (`CharPainted`) içindir; özel 3B masal dünyası veya hayvan üretemez.
-- **Diyalog ve ses:** Replik varsa [sinematik diyalog ve dudak senkronu rehberini](references/cinematic-dialogue.md) uygula. Ücretsiz `edge-tts` + FFmpeg miks (`-14 LUFS`) ve ses zarfından (RMS) gerçek 2D ağız hareketi kullan. Replik aralıkları asla çakışmasın ve her replik kendi plan sınırına otursun. `plan.dialogue` dizisi otomatik `subtitles.srt` üretir.
-- **Işık ve model devri:** Her planda isteğe bağlı `lighting` (`key`, `fill`, `rim`, `shadowDir`, `colorTemp`) alanını doldur. `export.cjs` her plan için `contact.png` (3'lü `IN|HERO|OUT` şeridi), ayrıştırılmış `image.txt` ve `motion.txt` komutları ve `--audio=` verildiyse sesli `guide.mp4` / `film.mp4` üretir. Her planın `contact.png` görselini teslimden önce gözle denetle.
+1. **Zorunlu Motor Yığınını Yükle (`engines/canvas2d/`):**
+   Her Canvas 2D filminde şu 4 dosyayı bu sırayla göm/yükle:
+   `core.js` → `studio.js` → `cels.js` → **`cinema.js`**
+2. **Biyomekanik Yürüyüş Zorunluluğu (`Cinema.gaitBiped` / `Cinema.gaitStones` / `Cinema.gaitQuadruped`):**
+   - **KESİN YASAK:** Kendi basit `sin()` / `arc()` makas-bacak yürüyüşünü yazmak, ayakları kaydırmak, dizleri abartılı karate hareketi gibi havaya kaldırmak, gövdeyi sopa gibi dimdik dondurmak.
+   - **ZORUNLU:** Her yürüyen insan için `Cinema.gaitBiped({ worldX, originX, groundY, facing, scale, legLen, moving })` veya basamak taşları için `Cinema.gaitStones(stones, progress, { facing, scale, legLen })` kullan!
+   - Bu motor otomatik olarak **0.61 basma oranı (duty cycle)**, **topuk teması (-19°) → düz basış (0°) → parmak ucu itişi (+48°) ayak yuvarlanması (`foot.angle`)**, **dünyaya kilitli sıfır kayma**, **çift frekanslı kalça salınımı (`pelvisBounce`)**, **öne gövde eğimi (`spineLean`)**, **karşıt kol salınımı (`nearArm`/`farArm`)**, **baş dengeleme (`headPitch`)** ve **pelerin/saç gecikmesi (`cloakDrag`)** üretir.
+   - Bacakları ve kolları sabit kalınlıklı çizgiyle (`ctx.stroke`) değil, `Cinema.paint.limb(ctx, a, b, r0, r1, color)` ve dönen ayakları `Cinema.paint.boot(ctx, foot, facing, scale, color)` ile çiz; diz/dirsek için `solveLimb(root, ankle, thigh, shin, -facing)` kullan.
+   - Dört ayaklı hayvanlar (kurt, at, geyik vb.) için `Cinema.gaitQuadruped({ worldX, originX, groundY, facing, scale, moving })` kullan.
+3. **El Çizimi Guaj / Kuru Fırça Estetiği (`Cinema.paint`):**
+   - **KESİN YASAK:** Her objenin etrafına aynı kalınlıkta simsiyah (`#000000`) Flash/MS-Paint çizgi çekmek, düz daire yüzler, düz üçgen çam ağaçları, katı plastik dolgular.
+   - **ZORUNLU:**
+     - Organik kütleler ve kıyafetler: `Cinema.paint.mass(ctx, pts, fillHex, { seed, lightDir, rimColor, hatchAlpha, inkWidth })` — renkli, değişken basınçlı mürekkep konturu + yönlü biçim gölgesi + tarama + ışık kenarı (`rimColor`).
+     - Fırça vurguları ve dokular: `Cinema.paint.dryBrush(ctx, pts, color, width, { seed, bristles })`, `wob(..., { pressure })`, `compileCel`/`drawCel`.
+     - Ağaç taçları: `Cinema.paint.canopy(ctx, cx, cy, rx, ry, [deep, mid, lit, rim], seed)`.
+     - Yüz ve dudak: `Cinema.paint.face(ctx, { x, y, scale, facing, skin, viseme, smile, blink, browMood, gazeX })`.
+     - Final sinematik bütünleme: `Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.14, vignette: 0.35, scopeBar: 28 })`.
+4. **Kare Hassasiyetinde Ses & Dudak Senkronu (`core/lipsync.mjs`):**
+   - Replik varsa mutlaka `core/lipsync.mjs` içindeki `buildDialogueAudio({ dialogue, duration, fps, ambience, cwd })` çağrılır.
+   - Bu fonksiyon gerçek WAV sinyalini analiz ederek **sessizlikte ağzı kesinlikle `'rest'` kapatan** 7-vizemli (`rest, mbp, ah, ee, oh, oo, fv, l`) zaman çizelgesi (`tracks`) ve `-14 LUFS` `mix.wav` + `subtitles.srt` üretir.
+   - Her karede `Cinema.visemeAt(track, t - line.start)` ile çene düşüşünü ve dudak şeklini (kapalı `mbp`, yuvarlak `oh/oo`, geniş `ee`, açık `ah`) gerçek sesle birebir senkronize et. Sessiz anlarda ağız ASLA kıpırdamamalı; konuşma anında ASLA kapalı kalmamalıdır!
+5. **Edebî Sinema Dili (Anlatma, Göster!):**
+   - Görüntüde zaten görünen eylemi gereksiz "Anlatıcı" dış sesiyle açıklama. Duyguyu sessizlik, atmosfer sesi, bakış, duruş, 4 düzlemli paralaks (`0.1x` gökyüzü, `0.32x` uzak, `0.68x` orta, `1.0x` zemin, `1.45x` bulanık ön plan bokeh), lens odaklı kesmeler (Geniş kuruluş → Karşılaşma → Yakın/Omuz üstü yüz & göz → Çözülüm) ve az ama vurucu diyalogla kur.
 
-## Karar sırası
+## 2. Adaptör Seçimi (4 Hazır Motor)
 
-1. **Yorumu sabitle.** Metnin değişmezlerini ve bilinçli boşluklarını ayır. “Başta … sanıyor, … gördüğünde … yapıyor” cümlesini tamamla. Belgesel ve lirik sahnelerde seyircinin algısındaki dönüş yeterli. Anlatıcı ne biliyor, görüntü neyi saklıyor? Edebî, tarihî veya kültürel içerikte [uyarlama rehberini](references/adaptation.md) uygula. Kullanıcının olaylarını ve diyaloglarını izinsiz değiştirme.
-2. **Sahneyi kur.** [Yönetmenlik ve görüntü](references/direction.md) rehberinden hareketle mekân krokisi, ışık yönü, hareket ekseni, göz hatları ve duygusal ritmi belirle. Her kesmeye bir neden ver. Lens, açı ve ışık notlarını görüntüde uygula. Tek plan yeterliyse koru.
-3. **Görsel kimliği kilitle.** Öyküye özgü kişinin oranlarını, siluetini, hareket alışkanlığını, kostümünü ve asimetrik işaretlerini kaydet. Hazır karakter seti kullanma. Kimlik, ortam ve hareket için birbirinden bağımsız referanslar hazırla. Yeni açı gerekiyorsa o açıyı gerçekten çiz. Kullanıcının sağladığı tasarımı ve onaylı devamlılığı koru.
-4. **Hemen oynat.** Tek sahne için varsayılan 6–12 saniye, 24 kare/sn zaman tabanı, 2D Canvas ve yerel HTML. Uzun metinde doğal sahne sınırlarında böl. Önce en zor oyunculuk anını hareketli dene, istenen uzunluğun tamamını bitir. Tarayıcı önizlemesi için MP4 bekletme. Yeni motor, ücretli servis, uzaktan model çağrısı veya dışarıya yükleme gerekmez. Müzik veya ses talebi yoksa sessiz kal.
-5. **Oyunculuk ve görüntüyü düzelt.** [Tam poz çizimi](references/redrawn-animation.md) ve [hareket](references/motion.md) notlarını gerektiğinde kullan. Bütün sahneyi önce sessiz, sonra kilitli kamera ve küçük boyutta kontrol et. Bakış, yük aktarımı ve tepki okunmuyorsa pozu ve süreyi değiştir. Yeni bir efekti ancak anlatım için gerekiyorsa ekle.
-6. **Aktarım üret.** Model girdisi isteniyorsa veya bu iş akışı sürdürülüyorsa [teslim sözleşmesini](references/handoff.md) izle. Onaylı görünüşleri PNG, planları giriş/ana/çıkış kareleri, bağımsız komutlar ve JSON olarak teslim et. Video referansı istendiğinde her planı ayrı, filmin tamamını da birleşik MP4 ver. Hızlı önizleme için HTML yeterlidir. Modelin hangi girdileri desteklediği bilinmiyorsa seçenekleri ayrı bırak.
-7. **Kontrol et.** [Kabul ölçütlerini](references/acceptance.md) uygula. Hataları düzelt, etkilenen planları yeniden kontrol et. Gerçekte test edilenleri ve yaklaşık kalanları belirt. Kaliteyi “Hollywood” etiketiyle onaylama. Nihai görüntüyü ve model tutarlılığını ancak o çıktıyı görürsen değerlendir.
+| Adaptör | Ne Zaman Kullanılır? | Öne Çıkan Güç |
+|---|---|---|
+| `visual-canvas2d` | Tamamen özgün el çizimi masal/tarih/sanat filmleri, özel kamera/çizim dili | `core.js + studio.js + cels.js + cinema.js`, tam sanatsal kontrol, `export.cjs` |
+| `visual-charai` | İnsan karakter ağırlıklı 2D suluboya/kuru fırça sahneler | `CharPainted` doğal 3D-projeksiyonlu insan yürüyüşü + özel `people` kostüm/başlık + `CharTracks` dudak senkronu + 2D paralaks dekor |
+| `visual-threejs` | Gerçek 3D derinlik, kamera dolly/lens, hacimsel ışık ve gölge gerektiren sahneler | Modüler 3D dünya (`forest_path`, `twilight_cottage`, `street_rain`, `interior_hearth`) + `CharPainted` + `creatures` + ses miks |
+| `visual-hybrid` | **Karma 2.5D Sinema (Önerilen Çok Yönlü Hat)** | Three.js 3D derinlik & hacimsel ışık + `CharPainted` biyomekanik insan yürüyüşü & dudak senkronu + `Cinema` el çizimi yaratıklar, ön plan bokeh ve suluboya kâğıt bütünlemesi |
 
-## Uygulama
+## 3. Teslim ve Zorunlu Görsel/Hareket Denetimi
 
-- Paketle gelen assets/core.js, assets/studio.js ve assets/cels.js dosyalarını bu sırayla yükle. Örnek [serçe çalışması](examples/sketchbook-bird.html) zamanlama ve çizim yapısını gösterir. Örneğin karakterini kopyalama. Yeni filmde kodu ve [MIT lisansını](LICENSE) HTML içine göm. Tarayıcıda doğrudan açılabilsin.
-- Elle çizilmiş hareketi ana poz, dönüşü tarif eden ara poz, temas, tepki ve duraklar üzerinden kur. exposureSheet ile poz sürelerini yönet. Kontur için compileCel ve drawCel, renk için Canvas yolları uygundur. defineFilm oynatım ve kesin kare erişimini sağlar. Plan verisi ile oynatıcı aynı kare sınırlarını kullansın.
-- Değişmeyen dekoru, doku ve bulanıklığı önceden çiz. İskelet yardımcı olabilir. Baş dönüşünü, ağırlık ve örtüşmeleri tek bir görseli esneterek taklit etme. Yalnızca mekânda dolaşan kamera veya zor perspektif gerektiriyorsa mevcut yerel Three.js ortamını yerleşim taslağı için kullan. Çıktıyı hafif 2D tut. Three.js pakete dahil değildir.
-- Proje kurallarını, kaynak metni ve eski sürümü koru. Bir revizyonda sabit karakter ve plan kimliklerini tut. Önce ilgili çizim veya kamera eğrisini değiştir. Toplam süre değişirse sonraki kare aralıklarını güncelle. İlk ve son kareleri komşu planlarla tekrar denetle.
-
-## Kaynak
-
-Canvas modülleri, serçe örneği ve iki İngilizce hareket notu Alexey Fateev'in [hand-drawn-canvas-animation](https://github.com/vapanpa/animation-skill/tree/dc0083c0d17581f04ebbca962771e36f82f31af8/skills/hand-drawn-canvas-animation) projesinden, MIT lisansıyla alınmıştır. Türkçe yönetmenlik, teslim ve kontrol akışı ile iki dışa aktarma dosyası bu uyarlama için hazırlanmıştır.
+- Yalnızca tek kareye bakıp onay verme! Üretilen MP4 videosunu **hareketli olarak** (en az 3 FPS kare dizisi + ses kanalıyla) kontrol et:
+  1. **Yürüyüş:** Ayak zeminde kayıyor mu? Topuk-taban-parmak yuvarlanması, diz/kalça salınımı ve kol hareketi doğal mı?
+  2. **Dudak Senkronu:** Ses yokken ağız kapalı mı? Ses varken çene ve dudak hecelere uyuyor mu?
+  3. **Sanat & Sinema:** Klip-art hissi var mı? Işık, derinlik, kadraj çeşitliliği ve duygusal atmosfer hikâyeye girmeni sağlıyor mu?
+- Hata varsa tek bir videoyu elle yamamak yerine önce **sistemdeki (`cinema.js`, `stage.mjs`, `three_stage.html`, `char_stage.html` veya bu `SKILL.md`)** kök sebebi düzelt.

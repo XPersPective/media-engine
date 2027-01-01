@@ -3,6 +3,7 @@ import path from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { z } from 'zod'
 import { bins, ff, root } from './system.mjs'
+import { buildDialogueAudio } from './lipsync.mjs'
 
 const maxDuration = 60
 const maxFrames = 720
@@ -28,7 +29,7 @@ const script = z
       .regex(/^[^\r\n]+$/),
   )
   .min(1)
-  .max(120)
+  .max(200)
   .superRefine((lines, ctx) => {
     const films = lines.filter((line) => /^\s*film\b/.test(line))
     const match = films[0]?.match(
@@ -47,6 +48,7 @@ const script = z
       })
     }
   })
+
 const shot = z
   .object({
     name: label.optional(),
@@ -58,13 +60,88 @@ const shot = z
     lookTo: vector,
     lens: positive.optional(),
     fstop: positive.optional(),
+    worldPreset: z
+      .enum([
+        'street_rain',
+        'forest_path',
+        'twilight_cottage',
+        'historic_square',
+        'interior_hearth',
+      ])
+      .optional(),
   })
   .strict()
   .refine((value) => value.t1 > value.t0, 'Shot end must follow start')
+
 const caption = z
   .object({ t0: time, t1: time, text: label })
   .strict()
   .refine((value) => value.t1 > value.t0, 'Caption end must follow start')
+
+const dialogueLine = z
+  .object({
+    id: z.string().regex(/^[\w-]{1,32}$/).optional(),
+    actor: z.string().min(1).max(60),
+    speaker: z.string().min(1).max(80).optional(),
+    text: z.string().trim().min(1).max(500),
+    start: time,
+    voice: z.string().regex(/^[\w-]+$/).optional(),
+    rate: z.string().regex(/^[+-]\d{1,2}%$/).optional(),
+    pitch: z.string().regex(/^[+-]\d{1,3}Hz$/).optional(),
+    style: z.enum(['calm', 'excited', 'whisper', 'firm', 'conv', 'plain']).optional(),
+    beats: z.number().int().min(0).max(1).optional(),
+  })
+  .strict()
+
+const creatureSpec = z
+  .object({
+    id: z.string().regex(/^[\w-]{1,40}$/),
+    kind: z.enum(['wolf', 'bird', 'deer']),
+    keyframes: z
+      .array(
+        z
+          .object({
+            t: time,
+            x: coordinate,
+            y: coordinate.optional(),
+            facing: z.union([z.literal(-1), z.literal(1)]).optional(),
+            alpha: z.number().min(0).max(1).optional(),
+            scale: positive.optional(),
+            moving: z.number().min(0).max(1).optional(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(60),
+    scale: positive.optional(),
+    color: color.optional(),
+    eyeColor: color.optional(),
+    talkActor: z.string().min(1).max(60).optional(),
+  })
+  .strict()
+
+const worldSpec = z
+  .object({
+    preset: z.enum([
+      'street_rain',
+      'forest_path',
+      'twilight_cottage',
+      'historic_square',
+      'interior_hearth',
+    ]),
+    timeOfDay: z.enum(['dawn', 'morning', 'golden', 'twilight', 'night']).optional(),
+    weather: z.enum(['none', 'rain', 'motes', 'fireflies', 'snow']).optional(),
+    steppingStones: z.boolean().optional(),
+    skyTop: color.optional(),
+    skyHorizon: color.optional(),
+    fogColor: color.optional(),
+    fogDensity: z.number().finite().min(0).max(1).optional(),
+    keyColor: color.optional(),
+    groundColor: color.optional(),
+    foliageColor: color.optional(),
+  })
+  .strict()
+
 const scene = z
   .object({
     title: label,
@@ -73,6 +150,22 @@ const scene = z
     height: dimension,
     fps,
     duration,
+    ambience: z.enum(['quiet', 'none', 'forest', 'rain', 'hearth', 'wind']).optional(),
+    backdrop: z
+      .enum([
+        'none',
+        'hills',
+        'forest_path',
+        'twilight_cottage',
+        'historic_square',
+        'interior_hearth',
+        'street_rain',
+      ])
+      .optional(),
+    world: worldSpec.optional(),
+    people: z.record(z.record(z.unknown())).optional(),
+    dialogue: z.array(dialogueLine).max(40).optional(),
+    creatures: z.array(creatureSpec).max(16).optional(),
     mood: z
       .object({
         preset: label,
@@ -83,10 +176,12 @@ const scene = z
         lampColor: color,
         lampPosition: vector,
         lampHeight: positive,
-        rainCount: z.number().int().min(1).max(10000),
+        rainCount: z.number().int().min(0).max(10000),
         lightningAt: time,
         letterbox: z.number().finite().min(0).max(5),
         warmKey: z.number().finite().min(0).max(10),
+        paperGrain: z.number().finite().min(0).max(1),
+        painterly: z.boolean(),
       })
       .partial()
       .strict(),
@@ -125,13 +220,16 @@ export const renderSchema = z.object({
   duration: duration.optional(),
   time: time.optional(),
   frames: z.number().int().min(1).max(maxFrames).optional(),
+  allowNetwork: z.boolean().optional(),
 })
 
 const stageDir = path.join(root, 'adapters', 'visual-threejs')
 const actorDir = path.join(root, 'adapters', 'visual-charai')
+const engineDir = path.join(root, 'engines', 'canvas2d')
 const origin = 'http://media-stage.invalid'
 const routes = new Map([
   ['/three_stage.html', [path.join(stageDir, 'three_stage.html'), 'text/html']],
+  ['/char_stage.html', [path.join(actorDir, 'char_stage.html'), 'text/html']],
   [
     '/vendor/three.module.js',
     [path.join(stageDir, 'vendor', 'three.module.js'), 'text/javascript'],
@@ -145,6 +243,10 @@ const routes = new Map([
     '/assets/char-painted.js',
     [path.join(actorDir, 'char-painted.js'), 'text/javascript'],
   ],
+  ['/engines/core.js', [path.join(engineDir, 'core.js'), 'text/javascript']],
+  ['/engines/studio.js', [path.join(engineDir, 'studio.js'), 'text/javascript']],
+  ['/engines/cels.js', [path.join(engineDir, 'cels.js'), 'text/javascript']],
+  ['/engines/cinema.js', [path.join(engineDir, 'cinema.js'), 'text/javascript']],
 ])
 
 export async function renderSettings(params) {
@@ -166,6 +268,7 @@ export async function renderSettings(params) {
       ...custom.actors,
       stage: { ...base.actors.stage, ...custom.actors?.stage },
     },
+    captions: custom.captions ?? (custom.dialogue ? [] : base.captions),
   }
   const width = params.width ?? cfg.width
   const height = params.height ?? cfg.height
@@ -193,7 +296,72 @@ export async function renderSettings(params) {
       'Frame count exceeds the scene duration or the 720-frame render limit',
     )
   }
-  return { cfg, width, height, format, frames, at }
+  return { cfg, width, height, format, frames, at, allowNetwork: params.allowNetwork ?? true }
+}
+
+/**
+ * If scene defines `dialogue` or `ambience`, synthesize audio + frame-accurate
+ * viseme tracks (`CharTracks`) and inject `say(..., track=...)` into CharPainted actors.
+ */
+async function prepareAudioAndLipsync(settings, ctx) {
+  const { cfg, format, allowNetwork } = settings
+  const hasDialogue = Array.isArray(cfg.dialogue) && cfg.dialogue.length > 0
+  const hasAmbience = cfg.ambience && cfg.ambience !== 'none' && cfg.ambience !== 'quiet'
+  if (!hasDialogue && !(format === 'mp4' && hasAmbience)) {
+    return { audioPath: null, srt: null }
+  }
+
+  const audioDir = await fs.mkdtemp(path.join(ctx.cwd, 'audio-'))
+  const audioData = await buildDialogueAudio({
+    dialogue: cfg.dialogue || [],
+    duration: cfg.duration,
+    fps: cfg.fps,
+    ambience: cfg.ambience || (cfg.world?.preset === 'forest_path' ? 'forest' : cfg.world?.preset === 'street_rain' ? 'rain' : 'quiet'),
+    cwd: audioDir,
+    signal: ctx.signal,
+    allowNetwork,
+  })
+
+  // Inject viseme tracks + dialogue timings into scene config for browser stages
+  cfg._lipsync = {
+    tracks: audioData.tracks,
+    envelopes: audioData.envelopes,
+    lines: audioData.lines,
+  }
+
+  // Auto-inject `say(...)` lines into CharPainted script for any actor declared in script
+  const declaredActors = new Set()
+  for (const line of cfg.actors?.script || []) {
+    const m = /^\s*actor\s+([A-Za-z][\w-]*)\s*=/.exec(line)
+    if (m) declaredActors.add(m[1])
+  }
+  const extraScript = []
+  for (const ln of audioData.lines) {
+    if (declaredActors.has(ln.actor)) {
+      const safeText = ln.text.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      const beats = ln.style === 'plain' ? 0 : 1
+      extraScript.push(
+        `${ln.start.toFixed(2)} ${ln.actor}: say("${safeText}", for=${ln.duration.toFixed(2)}, track="${ln.trackKey}", style="${ln.style}", beats=${beats})`,
+      )
+    }
+  }
+  if (extraScript.length) {
+    cfg.actors = {
+      ...cfg.actors,
+      script: [...cfg.actors.script, ...extraScript],
+    }
+  }
+
+  // Populate captions strictly synced to real audio start..end if user didn't pass custom captions
+  if ((!cfg.captions || !cfg.captions.length) && audioData.lines.length) {
+    cfg.captions = audioData.lines.map((l) => ({
+      t0: l.start,
+      t1: l.end,
+      text: `“${l.text}”`,
+    }))
+  }
+
+  return { audioPath: audioData.wavPath, srt: audioData.srt }
 }
 
 export async function renderStageFrames(settings, mode, ctx, destination) {
@@ -202,17 +370,25 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
   signal?.throwIfAborted()
   const responses = new Map(
     await Promise.all(
-      [...routes].map(async ([url, [source, contentType]]) => [
-        url,
-        { status: 200, contentType, body: await fs.readFile(source) },
-      ]),
-    ),
+      [...routes].map(async ([url, [source, contentType]]) => {
+        try {
+          return [url, { status: 200, contentType, body: await fs.readFile(source) }]
+        } catch {
+          return null
+        }
+      }),
+    ).then((list) => list.filter(Boolean)),
   )
   responses.set('/scene.json', {
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify(cfg),
   })
+
+  const useCharStage = mode === 'char_scene'
+  const pageUrl = useCharStage
+    ? `${origin}/char_stage.html?mode=${mode}`
+    : `${origin}/three_stage.html?mode=${mode}`
 
   const args = ['--enable-webgl', '--ignore-gpu-blocklist']
   if (process.platform === 'linux' && process.getuid?.() === 0)
@@ -250,7 +426,7 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
       pageError ??= error
     })
     try {
-      await page.goto(origin + '/three_stage.html?mode=' + mode, {
+      await page.goto(pageUrl, {
         waitUntil: 'load',
         timeout: 30000,
       })
@@ -261,12 +437,12 @@ export async function renderStageFrames(settings, mode, ctx, destination) {
       throw pageError ?? error
     }
     if (pageError) throw pageError
-    if (mode === 'three') {
+    if (mode === 'three' || mode === 'hybrid' || mode === 'char_scene') {
       await page.addStyleTag({
-        content: '#gl, #ov { width: 100%; height: 100%; }',
+        content: '#gl, #ov, #stage { width: 100%; height: 100%; }',
       })
     }
-    const diagnostics = await page.evaluate(() => window.CHAR_PROBLEMS)
+    const diagnostics = await page.evaluate(() => window.CHAR_PROBLEMS || [])
     if (diagnostics.length)
       throw new Error('CharPainted script: ' + diagnostics.join('; '))
 
@@ -304,7 +480,7 @@ export async function withFrameDirectory(ctx, callback) {
   }
 }
 
-export async function saveRender(settings, source, ctx, start = 0) {
+export async function saveRender(settings, source, ctx, start = 0, audioInfo = null) {
   const { cfg, width, height, frames, at, format } = settings
   const name = format === 'png' ? 'frame.png' : 'render.mp4'
   const destination = ctx.file(name)
@@ -324,36 +500,47 @@ export async function saveRender(settings, source, ctx, start = 0) {
       )
     }
   } else {
-    await ff(
-      [
-        '-framerate',
-        String(cfg.fps),
-        '-start_number',
-        String(start),
-        '-i',
-        source,
-        '-frames:v',
-        String(frames),
-        ...scale,
-        '-c:v',
-        'libx264',
-        '-pix_fmt',
-        'yuv420p',
-        '-preset',
-        'veryfast',
-        '-crf',
-        '20',
-        '-movflags',
-        '+faststart',
-        destination,
-      ],
-      ctx,
+    const args = [
+      '-framerate',
+      String(cfg.fps),
+      '-start_number',
+      String(start),
+      '-i',
+      source,
+    ]
+    if (audioInfo?.audioPath) {
+      args.push('-i', audioInfo.audioPath)
+    }
+    args.push(
+      '-frames:v',
+      String(frames),
+      ...scale,
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '19',
+      '-movflags',
+      '+faststart',
     )
+    if (audioInfo?.audioPath) {
+      args.push('-c:a', 'aac', '-b:a', '192k', '-shortest')
+    }
+    args.push(destination)
+    await ff(args, ctx)
+    if (audioInfo?.srt) {
+      await fs.writeFile(ctx.file('subtitles.srt'), audioInfo.srt, 'utf8')
+      await ctx.save('subtitles.srt')
+    }
   }
   return ctx.save(name, {
     width,
     height,
     frames,
+    ...(audioInfo?.audioPath ? { audio: true } : {}),
     ...(format === 'png'
       ? { time: at }
       : { fps: cfg.fps, duration: frames / cfg.fps }),
@@ -362,10 +549,11 @@ export async function saveRender(settings, source, ctx, start = 0) {
 
 export async function browserRender(mode, params, ctx) {
   const settings = await renderSettings(params)
+  const audioInfo = await prepareAudioAndLipsync(settings, ctx)
   return withFrameDirectory(ctx, async (directory) => {
     await renderStageFrames(settings, mode, ctx, (i) =>
       path.join(directory, frameName(i)),
     )
-    return saveRender(settings, path.join(directory, 'f_%04d.png'), ctx)
+    return saveRender(settings, path.join(directory, 'f_%04d.png'), ctx, 0, audioInfo)
   })
 }

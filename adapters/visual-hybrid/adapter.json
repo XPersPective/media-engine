@@ -1,0 +1,10 @@
+{
+  "id": "visual-hybrid",
+  "name": "Hybrid 2.5D Cinema (Three.js + CharPainted + Canvas 2D Brush)",
+  "version": "1.0.0",
+  "kind": "visual",
+  "status": "ready",
+  "cost": "free-local",
+  "entrypoint": "run.mjs",
+  "capabilities": ["mp4", "png", "3d-world", "biomechanical-gait", "viseme-lipsync", "painterly-brush", "creatures"]
+}
