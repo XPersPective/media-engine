@@ -11,7 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "build")
 os.makedirs(OUT, exist_ok=True)
 
-EDGE = shutil.which("edge-tts") or r"C:\Users\rubicon\AppData\Local\hermes\hermes-agent\venv\Scripts\edge-tts.exe"
+EDGE = shutil.which("edge-tts")
+if not EDGE:
+    raise RuntimeError("edge-tts bulunamadı")
 SR = 48000
 FPS = 24
 TOTAL_DUR = 20.5

@@ -20,3 +20,11 @@ Konuşmada ad, sayı, vurgu, duygu, telaffuz ve nefes yerlerini denetle. Aynı k
 ## Kabul
 
 Teslim ortamının program yüksekliği ve gerçek tepe hedefini baştan seç. Tek bir LUFS değerini her ortama dayatma. Nihai kodlamadan sonra bütün programda entegre LUFS, kısa dönem değişimi ve dBTP ölç. Çok kısa olay veya sessizlikte geçersiz ölçümü belirt, süre, dalga biçimi ve tepeyi incele. Zirve kesilmesi, DC kayması, tık, dip gürültüsü, beklenmedik sessizlik, kopuk kanal ve taşan kuyruğu reddet. Başta, ortada ve sonda senkronu kontrol et. Çözülen dosyayı kulaklık, küçük hoparlör ve mono koşullarında dinle. Dinleyemediğin koşulu açıkça kaydet. Ölçüm tek başına anlaşılabilirlik kanıtı değildir.
+
+## Olay çizelgesi
+
+Olay kimliği, eylem karesi, işitsel başlangıç, en güçlü an, kuyruk sonu ve kanal grubunu birlikte kaydet. Temasta darbenin tepesini eylemle karşılaştır. Yaklaşma sesi önce, yankı sonra gelebilir. Uzaklık veya dramatik tercih nedeniyle farklı zamanlama varsa gerekçeyi yaz. Sabit kare ofsetlerini farklı fps değerlerine kopyalama. Olay yoksa ses ekleme.
+
+Tek tek katmanları kapatarak anlaşılabilirliği sınayan bir karşılaştırma yap. Ses ya da kurgu değiştiğinde görseli sabit tutup zamanlamayı yeniden sınayarak nedeni ayır. Döngüde ilk ve son örnek çevresini ve geçişteki seviyeyi karşılaştır. Konuşma veya ortamın kesme çevresindeki sürekliliğini kaynak, miks ve nihai kodlama üzerinde ayrı denetle.
+
+Diyalogda her repliğin gerçek süresini ve vurgu noktalarını animasyondan önce ölç. Konuşmayı kestiğinde jesti ve dinleyici tepkisini de yeniden zamanla. Sözsüz planda kaynağı görünmese bile yönü ve mesafesi anlaşılabilen sesler seç. Tüm hareketleri sırf hareket var diye efektle doldurma.

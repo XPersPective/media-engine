@@ -20,3 +20,11 @@ description: "Tekil görüntü, kare, görsel varlık ve video kadrajında ortak
 ## Son kontrol
 
 Küçük önizlemede hiyerarşiyi, yüzde yüz büyütmede kenar, doku, dikiş, bantlaşma, moiré ve sıkıştırma izlerini kontrol et. Çıktının çözünürlüğü, yön etiketi, piksel oranı, renk profili, dinamik aralığı ve alfa beklentisini gerçek dosyadan doğrula. Şeffaf görseli açık ve koyu zeminde birleştir. Hale, kırpılmış kritik içerik, istenmeyen saydamlık veya renk kayması varsa reddet. Kaynak düzenlemesinde korunan bölgeyi önceki sürümle karşılaştır.
+
+## Görsel referans ve malzeme deneyi
+
+Stil kararını palet, aydınlık dağılımı, kenar dili, malzeme cevabı ve ayrıntı yoğunluğu ile kaydet. Aynı ölçekte hizalanmış referans ve taslağı dönüş, yan görünüş ve işlevin uç konumlarında karşılaştır. En büyük oran sapmasının hangi parçada olduğunu bildir. Uzakta okunmayan mikrodokuya geçmeden önce kütle ve orta boy biçimleri düzelt.
+
+Şüpheli bir yüzeyi sabit pozlama ve açı altında tek ışıkla incele. Yalnız bir değişkeni değiştirerek biçim, yansıma, doku ve renk dönüşümünün etkisini ayır. Her ışık kaynağının yakın yüzeyde beklenen etkisini doğrula. Bilinçli grafik düzlüğü koru. Yapay rastlantısallıkta aynı tohumla tekrar çiz, farklı tohumda siluet ve önemli işaretlerin bozulmadığını sına.
+
+Metin, veri, eylem ve arayüzün kaplayacağı alanları nihai ekranda ayrı işaretle. Kritik kesişim, eksik karakter, yanlış sayı ya da yanlış birim ret sebebidir. Grafiklerde aynı değer aynı ölçek ve tabanda aynı görsel büyüklüğü vermeli. Ölçek değişirse bunu görünür kıl.

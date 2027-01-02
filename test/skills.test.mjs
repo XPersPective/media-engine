@@ -176,3 +176,21 @@ test('no direct speech or raw stage generation, preview defaults to offline', as
     !scope.documents.some((d) => d.file === 'adapters/visual-blender/SKILL.md'),
   )
 })
+
+test('both legacy Python film builders require the film approval before loading assets', () => {
+  for (const slug of ['eski-firinin-anahtari', 'kirmizi-baslikli-kiz']) {
+    const script = 'examples/' + slug + '/build_film.py'
+    const source = fs.readFileSync(script, 'utf8')
+    assert.ok(
+      source.indexOf('subprocess.run') >= 0 &&
+        source.indexOf('subprocess.run') < source.indexOf('with open'),
+    )
+    const result = spawnSync('python', [script], {
+      encoding: 'utf8',
+      windowsHide: true,
+    })
+    if (result.error?.code === 'ENOENT') continue
+    assert.notEqual(result.status, 0)
+    assert.match(result.stderr, /--skills=/)
+  }
+})

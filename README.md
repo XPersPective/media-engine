@@ -62,6 +62,12 @@ Doğrudan Canvas dışa aktarımında `visual-canvas2d/film` kapsamı için onay
 
 Bu mekanizma güncel metinlerin sunulmasını ve açık beyanı denetler. Yerel dosyaları değiştirebilen kod için güvenlik sınırı veya estetik başarı garantisi sağlamaz. Ölçüm ve algısal inceleme ayrıca gereklidir.
 
+### Çok planlı üretim
+
+[Video anayasasındaki](protocols/media-video/SKILL.md) continuityLedger örneğini uygulayın. Çok planlı Canvas filminde PREVIZ içine, özel MP4 render işinde scene içine ekleyin. Her kritik varlığa kimlik, birim, ölçü referansı ve her plan için bir çıkış durumu verin. Gerekçesiz değişiklik ve eksik plan kaydı üretimi durdurur. Bu kontrol beyan edilen kaydı denetler. Görüntü ayrıca incelenmelidir.
+
+[Kaynak karşılaştırması ve incelenen beceriler](protocols/media-common/references/skill-audit.md)
+
 ## Harici modele bağla
 
 MCP stdio destekleyen istemciye aşağıdaki sunucuyu ekle. Konum değişirse mutlak yolu güncelle. İstemciyi yeniden bağla. Aynı makinede çalışan güvenilir istemciler için tasarlandı.

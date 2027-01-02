@@ -28,6 +28,7 @@ function validate(p){
   check(q,['title','intent','light','image','motion','continuity']);check(q.camera,['scale','angle','move','focus']);assert(Number.isFinite(q.camera.lensMm)&&q.camera.lensMm>0);
   assert(Array.isArray(q.refs)&&q.refs.every(id=>p.refs.some(x=>x.id===id)),'Eksik referans '+q.id)
  }
+ require('../../core/continuity.mjs').checkContinuity(p.continuityLedger,p.shots.length);
  assert.equal(cursor,p.frames,'Son kare uyuşmuyor');
  for(const c of p.soundCues||[]){
   check(c,['cue']);assert(int(c.start)&&int(c.end)&&c.start>=0&&c.start<c.end&&c.end<=cursor,'Geçersiz ses aralığı')
@@ -222,6 +223,8 @@ async function run(){
  // Quality gate: a mediocre film must NOT ship as "done".
  const gate=path.join(path.resolve(__dirname,'..','..'),'scripts','quality-gate.mjs');
  if(video){
+   const {inspectMotion}=await import('../../core/motion-review.mjs');
+   save('motion-review.json',JSON.stringify(await inspectMotion(path.join(dest,'film.mp4'),plan),null,2));
    const gr=spawnSync(process.execPath,[gate,dest],{encoding:'utf8',windowsHide:true});
    console.log(((gr.stdout||'')+(gr.stderr||'')).trim());
    if(gr.status!==0) throw Error('KALİTE KAPISI: film reddedildi.')

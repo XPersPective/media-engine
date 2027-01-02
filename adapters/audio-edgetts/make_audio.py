@@ -5,11 +5,13 @@ import subprocess
 gate = Path(__file__).resolve().parents[2] / "core" / "authorize-script.mjs"
 subprocess.run(["node", str(gate), "speech", *sys.argv[1:]], check=True)
 
-import os, json, math, struct, wave, subprocess, random
+import os, json, shutil, math, struct, wave, subprocess, random
 
-OUT = r"C:\Users\rubicon\Documents\Codex\2027-01-01\ben-sana-en-ba-ta-b\work\anahtar_build"
+OUT = Path(__file__).resolve().parents[2] / "outputs" / "anahtar_build"
 os.makedirs(OUT, exist_ok=True)
-EDGE = r"C:\Users\rubicon\AppData\Local\hermes\hermes-agent\venv\Scripts\edge-tts.exe"
+EDGE = shutil.which("edge-tts")
+if not EDGE:
+    raise RuntimeError("edge-tts bulunamadı")
 SR = 48000
 FPS = 24
 

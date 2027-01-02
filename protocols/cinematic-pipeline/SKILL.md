@@ -1,11 +1,13 @@
 ---
-name: sinema-hatti
+name: cinematic-pipeline
 description: "Modüler 3D (visual-threejs), El Çizimi Boyalı Karakter (visual-charai) ve Karma 2.5D (visual-hybrid) sinematik film üretim hattı. Özel karakterler (people), per-shot görünürlük, masal aksesuarları (actorProps), yaratıklar (creatures) ve otomatik ses/dudak senkronlu (dialogue) job.json hazırlamak için kullan."
 ---
 
 # Sinema Hattı · v2.1 (`visual-charai` · `visual-threejs` · `visual-hybrid`)
 
 ## 1. Zorunlu `job.json` Zarfı (`node core/cli.mjs run job.json onay.json`)
+
+Çok planlı MP4 için media-video içindeki continuityLedger örneğini kullan. Her kayıt için byShot uzunluğu plan sayısına eşit olmalı.
 
 CLI her zaman kök düzeyde `{ title, steps: [...] }` zarfı bekler:
 
@@ -66,6 +68,7 @@ CLI her zaman kök düzeyde `{ title, steps: [...] }` zarfı bekler:
             { "id": "L2", "actor": "Kiz", "speaker": "Kırmızı Başlıklı Kız", "text": "...", "start": 9.7, "maxEnd": 12.4, "voice": "tr-TR-EmelNeural", "rate": "+4%", "pitch": "+8Hz", "style": "calm" },
             { "id": "L3", "actor": "Nene", "speaker": "Anneanne", "text": "...", "start": 14.8, "maxEnd": 17.4, "voice": "tr-TR-EmelNeural", "rate": "-4%", "pitch": "-6Hz", "style": "calm" }
           ],
+          "continuityLedger": [ ... ],
           "shots": [ ... ]
         }
       }

@@ -1,8 +1,14 @@
-import os, json
+from pathlib import Path
+import sys
+import subprocess
+import os
+import json
 
-ROOT = r"C:\Users\rubicon\Documents\Codex\2027-01-01\ben-sana-en-ba-ta-b"
-ASSETS = os.path.join(ROOT, "outputs", "story-animatic", "assets")
-BUILD = os.path.join(ROOT, "work", "anahtar_build")
+ROOT = Path(__file__).resolve().parents[2]
+gate = ROOT / "core" / "authorize-script.mjs"
+subprocess.run(["node", str(gate), "film", *sys.argv[1:]], check=True)
+ASSETS = ROOT / "engines" / "canvas2d"
+BUILD = ROOT / "outputs" / "anahtar_build"
 
 with open(os.path.join(BUILD, "audio_data.json"), "r", encoding="utf-8") as f:
     audio = json.load(f)
@@ -13,7 +19,7 @@ with open(os.path.join(ASSETS, "studio.js"), "r", encoding="utf-8") as f:
     studio_js = f.read()
 with open(os.path.join(ASSETS, "cels.js"), "r", encoding="utf-8") as f:
     cels_js = f.read()
-with open(os.path.join(ROOT, "outputs", "story-animatic", "LICENSE"), "r", encoding="utf-8") as f:
+with open(os.path.join(ASSETS, "LICENSE"), "r", encoding="utf-8") as f:
     mit_lic = f.read().replace("-->", "-- >")
 
 dialogue_json = json.dumps(audio["dialogue"], ensure_ascii=False)
@@ -558,6 +564,7 @@ const PREVIZ = {
     { cue: "Sıcak taş fırın çıtırtısı (tüm film)", start: 0, end: TOTAL },
     { cue: "Anahtarın demir tınısı (hafif)", start: 185, end: 215 }
   ],
+  "continuityLedger": [{"id": "anahtar", "unit": "referans", "reference": "Demir anahtarın özgün uzunluğu", "byShot": [{"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}]}],
   shots: [
     {
       id: "P01", start: 0, hero: 32, end: 60,

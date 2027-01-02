@@ -25,3 +25,11 @@ description: "Her medya üretimi, dönüşümü ve değerlendirmesinde önce bu 
 Her kritik kontrol için beklenen, gözlenen, kanıt yolu ve karar yaz. Ölçülmeyene geçti deme. Kritik hata veya eksik kanıtta teslimi durdur. Kaynağı düzelt, aynı sınamayı ve komşu örnekleri yeniden çalıştır. Bir puan başka bir kritik kusuru örtemez. Önemli turlarda bağımsız eleştirmene sadece amaç, gerekli kurallar ve anonim çıktıları ver. Zaman ya da konum, etki ve öneri iste.
 
 Motor geliştirilirken bulguyu proje planına işle. Karşı örnekle sına. Ortak ders buraya, tek ortam dersi ilgili medya modülüne, araç davranışı yerel beceriye gider. Eşiği yalnız ölçülen alana uygula. Regresyon sınaması ve kanıtla sürümle.
+
+## Üretim kaydı ve değişiklik yönetimi
+
+Referans başına hangi özelliğin bağlayıcı olduğunu yaz. Bir kaynak biçimi, diğeri dokuyu belirleyebilir. Gözlenen özelliği, yorumu ve kullanıcının değiştirilmesini istediği yönü ayır. Çelişkili kaynakları ortalamadan önce amaçla eşleştir. Çıktıyı taslak, stilize final veya ayrıntılı final olarak tanımla. İstenen düzeyi sessizce düşürme.
+
+Ölçek, durum ve olay kaydını çalışma dosyasında sakla. Her kritik varlık için sabit kimlik, boyutun ölçüldüğü eksen, birim, referans, başlangıç durumu ve izinli dönüşümler bulunsun. Nesneyi taşıyan üst nesneyi ve bağlı parçaları belirt. Sahneyi değiştirmeden önce ve sonra bu değerleri karşılaştır. Birim dönüşümünü bir kez yap. Aynı varlık başka açıdan yeniden kullanıldığında kimliği değişmez. Hangi girdinin, sürümün veya zaman aralığının değiştiğini kaydet ve etkilenen kanıtları yenile.
+
+Önce en riskli kesitle en uzun süre görülen öğeyi hedef kalitede dene. Güvenilir karşılaştırmada tek değişkeni değiştir. İncelemede kusurun en belirgin olduğu yeri, büyüklüğünü, izleyiciye etkisini ve tekrar üretme yolunu yaz. Görüşü kapalı, sesi maskeli veya örneklenmemiş aralıkları belirsiz bırak. Özellikle seçilen güzel kareleri tüm işe genelleme.

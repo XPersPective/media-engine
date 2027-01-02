@@ -70,6 +70,16 @@
       "status": "linked",
       "task": "PB-006",
       "resume_task": "PB-006"
+    },
+    {
+      "id": "RQ-008",
+      "items": [
+        "sanskarprajapati/claude-2d-animation ve Skills.sh 2d aramasini da incele"
+      ],
+      "relation": "related",
+      "status": "linked",
+      "task": "PB-006",
+      "resume_task": "PB-006"
     }
   ]
 }

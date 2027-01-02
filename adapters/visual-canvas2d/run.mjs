@@ -117,6 +117,10 @@ async function renderFilm(p, c) {
     await c.save('poster.png', { origin: 'generated' })
     break
   }
+  for (const report of ['manifest.json', 'motion-review.json']) {
+    fs.copyFileSync(path.join(dir, report), c.file(report))
+    await c.save(report)
+  }
 }
 
 export async function execute(op, p, c) {

@@ -7,6 +7,8 @@
 - `scripts/quality-gate.mjs` — automated 8-dimension film quality gate (ground contact, rig usage, brush texture, camera motion, subject presence, light continuity, lip-sync)
 - `core/lipsync.mjs`, `core/stage.mjs` — per-line loudnorm audio mixing, silence trimming, viseme cue generation, and modular multi-shot stage runner
 - `core/catalog.mjs` — strict operation schemas, dependency checks and required adapter instructions
+- `core/continuity.mjs` — cross-shot world size and state declarations for multi-shot Canvas and stage video. Claims require visual review.
+- `core/motion-review.mjs` — within-shot decoded frame diagnostics, independent of the pass threshold.
 - `core/skills.mjs` — common + media + workflow + adapter document union, SHA-256 versions, one-use SQLite receipts and current-plan enforcement per ADR-004
 - `protocols/media-*/SKILL.md`, `adapters/*/SKILL.md` — shared quality contract and renderer-specific instructions
 - `core/engine.mjs` — shared queue, leases, files and verification

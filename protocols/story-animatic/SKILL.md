@@ -60,7 +60,7 @@ Her Canvas 2D filminde şu 4 dosyayı bu sırayla göm:
 `node adapters/visual-canvas2d/export.cjs <film.html> <outDir> --skills=onay.json --video --audio=<mix.wav>` çalıştırırırken:
 - `<outDir>` önceden var olmamalıdır.
 - `film.html` şunları tanımlamalıdır:
-  - `window.PREVIZ = { version: 2.1, title, source, intent, axis, style, avoid, width, height, fps, frames, dialogue: [{ start, end, speaker, text }], refs: [{ id, title, role, prompt }], shots: [{ id, start, hero, end, title, intent, light, image, motion, continuity, camera: { scale, angle, move, focus, lensMm }, refs: [] }] }` (`shots` `0..frames` arasını boşluksuz kapsamalı; `hero` kare indeksi `start < hero < end` içinde olmalı).
+  - `window.PREVIZ = { version: 2.1, title, source, intent, axis, style, avoid, width, height, fps, frames, continuityLedger, dialogue: [{ start, end, speaker, text }], refs: [{ id, title, role, prompt }], shots: [{ id, start, hero, end, title, intent, light, image, motion, continuity, camera: { scale, angle, move, focus, lensMm }, refs: [] }] }` (`shots` `0..frames` arasını boşluksuz kapsamalı; `hero` kare indeksi `start < hero < end` içinde olmalı).
   - `window.__NDRAW = frames`, `window.__fps = fps`, `window.__drawFrame = (f) => {...}`, `window.__ref = (id) => dataUrl`, `window.__ready = true`.
   - Her kare `f` için `window.__drawFrame(f)` **tamamen deterministik** olmalıdır (aynı `f` her zaman aynı piksel). Film sayfasında `Math.random(` veya `Date.now(`/`performance.now(` **kullanılamaz** (export determinizm denetimi reddeder) — `core.js` içindeki tohumlu `rng(seed)` kullanılır.
 - Çıktı: `film.mp4`, `manifest.json`, `index.html`, `subtitles.srt`, plan başına `in/hero/out/contact.png` + `guide.mp4`.

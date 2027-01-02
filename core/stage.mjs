@@ -3,6 +3,7 @@ import path from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { z } from 'zod'
 import { bins, ff, root } from './system.mjs'
+import { checkContinuity, ledgerSchema } from './continuity.mjs'
 import { buildDialogueAudio } from './lipsync.mjs'
 
 const maxDuration = 60
@@ -317,6 +318,7 @@ export const scene = z
       })
       .partial()
       .strict(),
+    continuityLedger: ledgerSchema,
     shots: z.array(shot).min(1).max(60),
     captions: z.array(caption).max(120),
   })
@@ -434,6 +436,7 @@ export async function renderSettings(params) {
   const cfg = {
     ...base,
     ...custom,
+    continuityLedger: params.scene ? custom.continuityLedger : base.continuityLedger,
     people: sanitizePeople(custom.people),
     duration: params.duration ?? custom.duration ?? base.duration,
     fps: params.fps ?? custom.fps ?? base.fps,
@@ -451,6 +454,7 @@ export async function renderSettings(params) {
   const width = params.width ?? cfg.width
   const height = params.height ?? cfg.height
   const format = params.format ?? 'png'
+  if (format === 'mp4') checkContinuity(cfg.continuityLedger, cfg.shots.length)
   const totalFrames = Math.max(1, Math.round(cfg.duration * cfg.fps))
   const frames = format === 'png' ? 1 : (params.frames ?? totalFrames)
   const at = params.time ?? Math.min(1.5, cfg.duration / 2)
