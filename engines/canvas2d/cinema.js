@@ -671,6 +671,34 @@
   function paintCanopy(ctx, cx, cy, rx, ry, palette, seed = 10) {
     const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
     const [deep, mid, lit, rim] = palette;
+    // Paint the crown behind the fine edge leaves. Keep its random stream
+    // separate so the existing limbs keep the same positions in every shot.
+    const crown = typeof root.rng === 'function' ? root.rng(seed + 177) : R;
+    for (let k = 0; k < 18; k++) {
+      const u = (k % 6 + crown() * 0.7) / 3 - 0.95;
+      const v = Math.floor(k / 6);
+      const x = cx + rx * u * (1 - v * 0.17);
+      const y = cy + ry * (0.40 - v * 0.40 + u * u * 0.40 + (crown() - 0.5) * 0.40);
+      const w = rx * (0.22 + crown() * 0.21);
+      const h = ry * (0.28 + crown() * 0.28);
+      const g = ctx.createLinearGradient(x - w * 0.25, y - h, x + w * 0.15, y + h);
+      const exposed = crown() < 0.30 + v * 0.28 - u * 0.24;
+      g.addColorStop(0, exposed ? (rim || lit || mid) : mid);
+      g.addColorStop(0.27, exposed ? (lit || mid) : mid);
+      g.addColorStop(0.70, exposed ? mid : deep);
+      g.addColorStop(1, deep);
+      ctx.save();
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      for (let j = 0; j < 11; j++) {
+        const a = TAU * j / 11, r = 0.28 + crown() * 0.36;
+        const sx = x + w * Math.cos(a) * 0.52, sy = y + h * Math.sin(a) * 0.53;
+        ctx.moveTo(sx + w * r, sy);
+        ctx.ellipse(sx, sy, w * r, h * r, 0, 0, TAU);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
     const trunkX = cx + (R() - 0.5) * rx * 0.10;
     const trunkY = cy + ry * 0.78;
     const limbs = 8;
@@ -729,39 +757,51 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(ang);
-    // Volumetric foliage tuft: irregular scalloped gouache cluster with shadow belly & lit crest
-    const lobes = 7 + Math.round(R() * 3);
+    // Group the sprays along the bough. All dimensions follow its local
+    // envelope, including the narrow leader at the top of the tree.
+    ctx.scale(cw, ch);
+    const side = ang < 0 ? -1 : 1;
+    const shadow = colorMix(deep, '#14221e', 0.33);
+    const sun = colorMix(lit, '#f1d994', 0.24);
+    const wash = ctx.createLinearGradient(-0.09, -0.46, 0.08, 0.51);
+    wash.addColorStop(0, lit);
+    wash.addColorStop(0.42, mid);
+    wash.addColorStop(1, shadow);
+    ctx.fillStyle = wash;
     ctx.beginPath();
-    for (let i = 0; i <= lobes * 2; i++) {
-      const a = (i / (lobes * 2)) * TAU;
-      const bump = i % 2 === 0 ? 1.0 + (R() - 0.35) * 0.28 : 0.72 + R() * 0.16;
-      const px = Math.cos(a) * cw * 0.56 * bump;
-      const py = Math.sin(a) * ch * 0.52 * bump;
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    const g = ctx.createLinearGradient(-cw * 0.3, -ch * 0.5, cw * 0.3, ch * 0.55);
-    g.addColorStop(0, lit);
-    g.addColorStop(0.45, mid);
-    g.addColorStop(1, deep);
-    ctx.fillStyle = g;
+    ctx.moveTo(-0.47, 0.22);
+    ctx.quadraticCurveTo(-0.08, -1.03, 0.46, 0.19);
+    ctx.quadraticCurveTo(-0.13, 0.60, -0.47, 0.22);
     ctx.fill();
-    // Soft feathered needle dabs radiating along the outer silhouette
-    const n = 9 + Math.round(R() * 5);
-    ctx.lineCap = 'round';
-    for (let i = 0; i < n; i++) {
-      const a = -PI * 0.15 + (i / n) * PI * 1.3 + (R() - 0.5) * 0.35;
-      const rad = 0.22 + R() * 0.32;
-      const sx = Math.cos(a) * cw * rad;
-      const sy = Math.sin(a) * ch * rad;
-      const len = ch * (0.28 + R() * 0.32);
-      ctx.strokeStyle = Math.sin(a) < 0 ? (R() > 0.45 ? lit : needle) : (R() > 0.5 ? mid : deep);
-      ctx.globalAlpha = 0.65 + R() * 0.3;
-      ctx.lineWidth = 1.6 + R() * 1.8;
-      ctx.beginPath();
-      ctx.moveTo(sx, sy);
-      ctx.lineTo(sx + Math.cos(a) * len * 0.9, sy + Math.sin(a) * len + 2.0);
-      ctx.stroke();
+
+    const count = Math.max(4, Math.min(12, Math.ceil(cw / 9)));
+    for (let row = 0; row < 3; row++) {
+      const n = Math.max(3, count - row * 2);
+      for (let k = 0; k < n; k++) {
+        const u = (k + 0.16 + R() * 0.68) / n - 0.5;
+        const px = u * (0.96 - row * 0.19);
+        const py = -0.06 - 0.16 * row + u * u * 0.76 + (R() - 0.5) * 0.12;
+        const lean = side * 0.08 + px * 0.20;
+        const span = 0.54 / n + 0.06;
+        const len = (0.32 + R() * 0.19) * (1 - row * 0.13);
+        const exposed = R() < (0.21 + row * 0.21 - px * 0.44);
+        const g = ctx.createLinearGradient(px, py, px + lean * 0.4, py + len);
+        g.addColorStop(0, exposed ? sun : needle);
+        g.addColorStop(0.30, exposed ? lit : mid);
+        g.addColorStop(1, row === 0 ? shadow : deep);
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        // Several tapered tips share a stem, with gaps below the stem.
+        for (let j = -2; j <= 2; j++) {
+          const dx = j * span * 0.5;
+          const tx = px + lean + dx, ty = py + len * (0.66 + R() * 0.46);
+          ctx.moveTo(px + dx * 0.3 - span * 0.27, py);
+          ctx.quadraticCurveTo(tx - span * 0.44, py + len * 0.42, tx, ty);
+          ctx.quadraticCurveTo(tx + span * 0.12, py + len * 0.58, px + dx * 0.3 + span * 0.27, py);
+          ctx.closePath();
+        }
+        ctx.fill();
+      }
     }
     ctx.restore();
   }

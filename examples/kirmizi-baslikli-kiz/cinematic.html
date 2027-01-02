@@ -375,11 +375,13 @@ function makeLayer(camMin, camMax, p, extra) {
   const cv = document.createElement('canvas');
   cv.width = Math.ceil(ox2 - ox);
   cv.height = H + 140;
-  const c = cv.getContext('2d');
+  // Large static paint buffers must survive GPU resets during long exports.
+  const c = cv.getContext('2d', { willReadFrequently: true });
   c.translate(0, 70);
   return { cv, c, ox, oy: -70, p };
 }
 function layerDraw(ctx, L, camX, panY) {
+  if (L.c.isContextLost?.()) throw Error('Arka plan çizim bağlamı kayboldu');
   ctx.drawImage(L.cv, L.ox - camX * L.p, L.oy - panY);
 }
 
@@ -1170,6 +1172,18 @@ function drawSubtitle(ctx, t) {
 // ================= KATMANLARIN KURULMASI (bir kez) =================
 // (kare determinizmi: hiçbir zamanlayıcı/zaman kaynağı kullanılmaz)
 const FOREST_LAYERS = buildForestLayers();
+// Each landscape plane below has an opaque floor below its horizon.
+// A repeatable blank buffer can otherwise pass a forward/backward frame check.
+for (const i of [0, 1, 2]) {
+  const { c, cv } = FOREST_LAYERS[i];
+  const row = c.getImageData(0, 600, cv.width, 1).data;
+  let covered = 0;
+  for (let x = 3; x < row.length; x += 4) if (row[x] > 0) covered++;
+  if (covered < cv.width * 0.95) {
+    window.__error = 'Orman zemini eksik, katman ' + i;
+    throw Error(window.__error);
+  }
+}
 const COTTAGE_LAYERS = buildCottageLayers();
 const P03_BG = makeBokehLayer(880, 1000, 0.30, {
   seed: 1200, blur: 2.4, blobs: 150, trunks: 9,

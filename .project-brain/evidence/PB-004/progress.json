@@ -1,14 +1,14 @@
 {
   "protocol": 1,
-  "next": "PB-006 then test latest exp-v16j stills and render new baseline. Repeat measured research and blind critique.",
-  "failing": "Prior Resume predates v16j. Recheck P03, tonal_form.",
-  "dirty": "",
+  "next": "v16o: bridge P05 dusk into P06, vary seeded branch lengths, density and silhouette. Review light on porch. Retest all 432 frames, no threshold changes.",
+  "failing": "v16n: tone 5.084 < 5.8 and light difference 55.722 > 50. Staging jumps at cuts. Blind reports in Notes.",
+  "dirty": "v16n experimental checkpoint",
   "strategy": "",
-  "attempt": "512ab6b8d96948bd",
+  "attempt": "9a7236147cf45890",
   "repeats": 1,
-  "contract": "a6557922db47a104",
+  "contract": "fe947cedcd439dab",
   "usage": {
-    "checks": 2,
-    "seconds": 127.108
+    "checks": 3,
+    "seconds": 182.967
   }
 }
