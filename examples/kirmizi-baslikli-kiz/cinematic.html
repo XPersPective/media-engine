@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Kırmızı Başlıklı Kız · Orman Patikası</title>
+<style>
+  html,body{margin:0;padding:0;background:#07090b;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden}
+  canvas{max-width:100%;max-height:100%;box-shadow:0 24px 80px rgba(0,0,0,.65)}
+  #controls{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:10px;background:rgba(7,9,11,.82);color:#f6ebd6;font:12px system-ui;z-index:2}
+  #controls button{color:inherit;border:0;background:none;cursor:pointer;font-size:18px;min-width:32px;min-height:32px}
+  #controls button:focus-visible,#time:focus-visible{outline:2px solid #f0c36a;outline-offset:2px}
+  html.still #controls{display:none}
+  #time{width:min(42vw,360px);accent-color:#d8493b}
+</style>
+</head>
+<body>
+  <canvas id="c" width="1280" height="640" aria-label="Kırmızı Başlıklı Kız — Orman Patikası"></canvas>
+  <script>if (location.search.includes('still')) document.documentElement.classList.add('still');</script>
+<div id="controls">
+  <button id="go" type="button" aria-label="Oynat / Duraklat">❚❚</button>
+  <button id="re" type="button" aria-label="Baştan">↻</button>
+  <input id="time" type="range" min="0" max="431" value="0" aria-label="Kare">
+  <span id="counter">0:00 / 0:18</span>
+</div>
+<script src="../../engines/canvas2d/core.js"></script>
+<script src="../../engines/canvas2d/studio.js"></script>
+<script src="../../engines/canvas2d/cels.js"></script>
+<script src="../../engines/canvas2d/cinema.js"></script>
+<script>
+(function(){
+'use strict';
+
+const AUDIO = {"lines":[{"id":"L1","actor":"wolf","speaker":"Kurt","text":"Patikadan sapıp şu gelinciklere baksana, küçük kız...","start":5.45,"end":8.187,"duration":2.736,"trackKey":"line_L1","cues":[{"t":0,"v":"mbp"},{"t":0.08,"v":"ee"},{"t":0.12,"v":"ah"},{"t":0.16,"v":"l"},{"t":0.18,"v":"rest"},{"t":0.22,"v":"l"},{"t":0.24,"v":"ah"},{"t":0.28,"v":"ee"},{"t":0.36,"v":"ah"},{"t":0.46,"v":"l"},{"t":0.52,"v":"ah"},{"t":0.6,"v":"l"},{"t":0.66,"v":"ee"},{"t":0.68,"v":"ah"},{"t":0.74,"v":"mbp"},{"t":0.76,"v":"rest"},{"t":0.78,"v":"mbp"},{"t":0.84,"v":"ah"},{"t":0.86,"v":"ee"},{"t":0.88,"v":"ah"},{"t":0.92,"v":"mbp"},{"t":1,"v":"oo"},{"t":1.08,"v":"ee"},{"t":1.14,"v":"ah"},{"t":1.18,"v":"l"},{"t":1.22,"v":"ee"},{"t":1.28,"v":"rest"},{"t":1.34,"v":"ee"},{"t":1.36,"v":"ah"},{"t":1.44,"v":"ee"},{"t":1.52,"v":"ah"},{"t":1.6,"v":"ee"},{"t":1.64,"v":"rest"},{"t":1.66,"v":"ee"},{"t":1.7,"v":"l"},{"t":1.76,"v":"ee"},{"t":1.84,"v":"mbp"},{"t":1.92,"v":"ah"},{"t":1.96,"v":"rest"},{"t":2.12,"v":"ee"},{"t":2.14,"v":"ah"},{"t":2.18,"v":"l"},{"t":2.24,"v":"ah"},{"t":2.32,"v":"rest"},{"t":2.44,"v":"oo"},{"t":2.52,"v":"ah"},{"t":2.56,"v":"ee"},{"t":2.6,"v":"rest"}],"style":"whisper"},{"id":"L2","actor":"girl","speaker":"Kırmızı Başlıklı Kız","text":"Yolum belli. Anneannem beni bekliyor.","start":9.45,"end":11.68,"duration":2.23,"trackKey":"line_L2","cues":[{"t":0,"v":"ee"},{"t":0.08,"v":"oh"},{"t":0.14,"v":"ah"},{"t":0.22,"v":"oo"},{"t":0.28,"v":"mbp"},{"t":0.42,"v":"ee"},{"t":0.5,"v":"l"},{"t":0.56,"v":"ee"},{"t":0.64,"v":"ah"},{"t":0.68,"v":"rest"},{"t":0.82,"v":"ah"},{"t":0.92,"v":"ee"},{"t":0.98,"v":"ah"},{"t":1.12,"v":"ee"},{"t":1.18,"v":"mbp"},{"t":1.32,"v":"ee"},{"t":1.4,"v":"ah"},{"t":1.42,"v":"l"},{"t":1.46,"v":"ee"},{"t":1.54,"v":"mbp"},{"t":1.6,"v":"ee"},{"t":1.68,"v":"ah"},{"t":1.7,"v":"l"},{"t":1.74,"v":"rest"},{"t":1.86,"v":"ee"},{"t":1.94,"v":"oh"},{"t":2,"v":"l"},{"t":2.08,"v":"rest"}],"style":"calm"},{"id":"L3","actor":"grandma","speaker":"Anneanne","text":"Hoş geldin yavrum.","start":15.65,"end":17.055,"duration":1.405,"trackKey":"line_L3","cues":[{"t":0,"v":"oh"},{"t":0.12,"v":"ee"},{"t":0.22,"v":"l"},{"t":0.24,"v":"rest"},{"t":0.3,"v":"l"},{"t":0.32,"v":"ah"},{"t":0.38,"v":"ee"},{"t":0.5,"v":"l"},{"t":0.6,"v":"ee"},{"t":0.7,"v":"ah"},{"t":0.96,"v":"l"},{"t":1.02,"v":"oo"},{"t":1.12,"v":"mbp"},{"t":1.24,"v":"rest"}],"style":"warm"}],"tracks":{"line_L1":[{"t":0,"v":"mbp"},{"t":0.08,"v":"ee"},{"t":0.12,"v":"ah"},{"t":0.16,"v":"l"},{"t":0.18,"v":"rest"},{"t":0.22,"v":"l"},{"t":0.24,"v":"ah"},{"t":0.28,"v":"ee"},{"t":0.36,"v":"ah"},{"t":0.46,"v":"l"},{"t":0.52,"v":"ah"},{"t":0.6,"v":"l"},{"t":0.66,"v":"ee"},{"t":0.68,"v":"ah"},{"t":0.74,"v":"mbp"},{"t":0.76,"v":"rest"},{"t":0.78,"v":"mbp"},{"t":0.84,"v":"ah"},{"t":0.86,"v":"ee"},{"t":0.88,"v":"ah"},{"t":0.92,"v":"mbp"},{"t":1,"v":"oo"},{"t":1.08,"v":"ee"},{"t":1.14,"v":"ah"},{"t":1.18,"v":"l"},{"t":1.22,"v":"ee"},{"t":1.28,"v":"rest"},{"t":1.34,"v":"ee"},{"t":1.36,"v":"ah"},{"t":1.44,"v":"ee"},{"t":1.52,"v":"ah"},{"t":1.6,"v":"ee"},{"t":1.64,"v":"rest"},{"t":1.66,"v":"ee"},{"t":1.7,"v":"l"},{"t":1.76,"v":"ee"},{"t":1.84,"v":"mbp"},{"t":1.92,"v":"ah"},{"t":1.96,"v":"rest"},{"t":2.12,"v":"ee"},{"t":2.14,"v":"ah"},{"t":2.18,"v":"l"},{"t":2.24,"v":"ah"},{"t":2.32,"v":"rest"},{"t":2.44,"v":"oo"},{"t":2.52,"v":"ah"},{"t":2.56,"v":"ee"},{"t":2.6,"v":"rest"}],"line_L2":[{"t":0,"v":"ee"},{"t":0.08,"v":"oh"},{"t":0.14,"v":"ah"},{"t":0.22,"v":"oo"},{"t":0.28,"v":"mbp"},{"t":0.42,"v":"ee"},{"t":0.5,"v":"l"},{"t":0.56,"v":"ee"},{"t":0.64,"v":"ah"},{"t":0.68,"v":"rest"},{"t":0.82,"v":"ah"},{"t":0.92,"v":"ee"},{"t":0.98,"v":"ah"},{"t":1.12,"v":"ee"},{"t":1.18,"v":"mbp"},{"t":1.32,"v":"ee"},{"t":1.4,"v":"ah"},{"t":1.42,"v":"l"},{"t":1.46,"v":"ee"},{"t":1.54,"v":"mbp"},{"t":1.6,"v":"ee"},{"t":1.68,"v":"ah"},{"t":1.7,"v":"l"},{"t":1.74,"v":"rest"},{"t":1.86,"v":"ee"},{"t":1.94,"v":"oh"},{"t":2,"v":"l"},{"t":2.08,"v":"rest"}],"line_L3":[{"t":0,"v":"oh"},{"t":0.12,"v":"ee"},{"t":0.22,"v":"l"},{"t":0.24,"v":"rest"},{"t":0.3,"v":"l"},{"t":0.32,"v":"ah"},{"t":0.38,"v":"ee"},{"t":0.5,"v":"l"},{"t":0.6,"v":"ee"},{"t":0.7,"v":"ah"},{"t":0.96,"v":"l"},{"t":1.02,"v":"oo"},{"t":1.12,"v":"mbp"},{"t":1.24,"v":"rest"}]}};
+const DIALOGUE_PLAN = [{"id":"L1","start":131,"end":196,"startSec":5.45,"endSec":8.187,"speaker":"Kurt","text":"Patikadan sapıp şu gelinciklere baksana, küçük kız..."},{"id":"L2","start":227,"end":280,"startSec":9.45,"endSec":11.68,"speaker":"Kırmızı Başlıklı Kız","text":"Yolum belli. Anneannem beni bekliyor."},{"id":"L3","start":376,"end":409,"startSec":15.65,"endSec":17.055,"speaker":"Anneanne","text":"Hoş geldin yavrum."}];
+
+const W = 1280, H = 640, FPS = 24, FRAMES = 432;
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const TAU = Math.PI * 2, PI = Math.PI;
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = (a, b, x) => { const u = clamp01((x - a) / ((b - a) || 1)); return u * u * (3 - 2 * u); };
+const easeIO = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+// ---- ana ışık yönü: tüm planlarda ÜST- SOL (devamlılık kuralı) ----
+const LD = [-0.68, -0.72];
+
+// ================= DÜNYA (zemin bir dünya-x fonksiyonudur) =================
+function forestGroundY(wx) {
+  return 512 + Math.sin(wx * 0.0032) * 15 + Math.sin(wx * 0.0117 + 1.1) * 5;
+}
+// (akşam kulübesi zemin eğrisi ve taş basamaklar 02-world.html içinde tanımlıdır)
+
+// ================= EL ÇİZİMİ FIRÇA ALETLERİ =================
+function blobPts(cx, cy, rx, ry, seed, amp = 0.3, n = 18) {
+  return blob(cx, cy, rx, ry, seed, { amp, n });
+}
+
+// Tek renkli çizgi yığını (hızlı: tek path, tek stroke)
+function strokeBatch(ctx, segs, color, width, alpha, seed) {
+  if (!segs.length) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha *= alpha;
+  ctx.beginPath();
+  for (const s of segs) {
+    ctx.moveTo(s[0], s[1]);
+    ctx.quadraticCurveTo(s[2], s[3], s[4], s[5]);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Yaprak/needle saçakları: merkezden dışa savrulan kısa kıvrık çizgiler
+function fringeStrokes(cx, cy, rx, ry, count, seed, len) {
+  const R = rng(seed);
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    const a = R() * TAU;
+    const rr = 0.55 + R() * 0.55;
+    const x = cx + Math.cos(a) * rx * rr;
+    const y = cy + Math.sin(a) * ry * rr;
+    const l = len * (0.55 + R() * 0.8);
+    const dx = Math.cos(a) * l * 0.5 + (R() - 0.5) * l * 0.5;
+    const dy = Math.sin(a) * l * 0.5 + l * 0.55 + (R() - 0.5) * l * 0.3;
+    out.push([x, y, x + dx * 0.5 - dy * 0.18, y + dy * 0.5 + dx * 0.12, x + dx, y + dy]);
+  }
+  return out;
+}
+
+// Yaprak kümesi: dal + boşluklu düzensiz kümeler. Tek oval pancake taç yasak.
+function paintFoliage(ctx, cx, cy, rx, ry, seed, pal, density = 1) {
+  Cinema.paint.canopy(ctx, cx, cy, rx, ry, [pal.deep, pal.mid, pal.lit, pal.rim], seed);
+  strokeBatch(ctx, fringeStrokes(cx, cy, rx * 0.92, ry * 0.88, Math.round(48 * density), seed + 77, rx * 0.20), pal.needle, 1.5, 0.48, seed);
+}
+
+// Organik çam ağacı: motorun konik iğne katmanı (Cinema.paint.pine)
+function paintPine(ctx, x, baseY, h, w, seed, pal) {
+  Cinema.paint.pine(ctx, x, baseY, h, w, seed, { ...pal, lightDir: LD });
+}
+
+// Yaşlı meşe: eğri gövde, kökler, dallar, uçlarında yaprak kümesi
+function paintOak(ctx, x, baseY, h, w, seed, pal) {
+  const R = rng(seed);
+  const tw = Math.max(3.4, w * 0.062);
+  const lean = (R() - 0.5) * w * 0.14;
+  // gövde: yumuşak daralan kütük (dal birleşiminde sert kare çentik yok)
+  const trunk = [
+    [x - tw * 2.2, baseY + 5], [x - tw * 1.15 + lean * 0.3, baseY - h * 0.22],
+    [x - tw * 0.85 + lean * 0.6, baseY - h * 0.46], [x - tw * 0.62 + lean, baseY - h * 0.68],
+    [x + lean * 1.0, baseY - h * 0.72],
+    [x + tw * 0.62 + lean, baseY - h * 0.68], [x + tw * 0.85 + lean * 0.6, baseY - h * 0.46],
+    [x + tw * 1.15 + lean * 0.3, baseY - h * 0.22], [x + tw * 2.2, baseY + 5],
+  ];
+  Cinema.paint.mass(ctx, trunk, pal.trunk, {
+    seed: seed + 1, lightDir: LD, inkWidth: 1.15, inkAlpha: 0.48,
+    hatchAlpha: 0.22, hatchGap: 4.5, hatchAngle: 1.52, wobAmp: 0.45,
+  });
+  // yosun lekeleri
+  ctx.save();
+  ctx.globalAlpha *= 0.5;
+  for (let i = 0; i < 5; i++) {
+    const my = baseY - h * (0.06 + R() * 0.42);
+    const mx = x + lean * 0.4 + (R() - 0.5) * tw * 1.6;
+    Cinema.paint.mass(ctx, blobPts(mx, my, tw * (0.35 + R() * 0.5), tw * (0.3 + R() * 0.4), seed + 200 + i * 7, 0.45, 12), '#5c7343', {
+      seed: seed + 200 + i * 7, inkWidth: 0, hatchAlpha: 0,
+    });
+  }
+  ctx.restore();
+  // kökler
+  strokeBatch(ctx, [
+    [x - tw * 2.0, baseY + 3, x - tw * 4.2, baseY - 6, x - tw * 6.6, baseY + 2],
+    [x + tw * 2.0, baseY + 3, x + tw * 4.0, baseY - 5, x + tw * 6.2, baseY + 3],
+    [x - tw * 1.2, baseY + 4, x - tw * 2.6, baseY + 2, x - tw * 3.4, baseY + 6],
+  ], pal.trunk, 4.2, 0.9, seed + 3);
+  // dallar + uç yaprak kümeleri
+  const nb = 5;
+  for (let i = 0; i < nb; i++) {
+    const a = -PI / 2 + (i - (nb - 1) / 2) * 0.52 + (R() - 0.5) * 0.2;
+    const bl = h * (0.34 + R() * 0.22);
+    const bx = x + lean, by = baseY - h * (0.58 + R() * 0.08);
+    const ex = bx + Math.cos(a) * bl, ey = by + Math.sin(a) * bl;
+    const mx = bx + Math.cos(a) * bl * 0.55 + (R() - 0.5) * 26;
+    const my = by + Math.sin(a) * bl * 0.55 + (R() - 0.5) * 20;
+    const bw = tw * 0.50;
+    Cinema.paint.mass(ctx, [
+      [bx - bw * 0.7, by], [mx - bw * 0.55, my], [ex - bw * 0.28, ey],
+      [ex + bw * 0.28, ey], [mx + bw * 0.55, my], [bx + bw * 0.7, by],
+    ], pal.trunk, { seed: seed + 30 + i * 9, lightDir: LD, inkWidth: 0.9, inkAlpha: 0.36, hatchAlpha: 0.12, hatchGap: 6, wobAmp: 0.35 });
+    paintFoliage(ctx, ex, ey, w * (0.16 + R() * 0.08), h * 0.08, seed + 60 + i * 11, pal, 0.95);
+    paintFoliage(ctx, mx, my, w * (0.12 + R() * 0.06), h * 0.06, seed + 70 + i * 11, pal, 0.8);
+  }
+  paintFoliage(ctx, x + lean, baseY - h * 0.82, w * 0.22, h * 0.10, seed + 90, pal, 1);
+  paintFoliage(ctx, x + lean - w * 0.16, baseY - h * 0.70, w * 0.16, h * 0.08, seed + 96, pal, 0.85);
+  paintFoliage(ctx, x + lean + w * 0.18, baseY - h * 0.68, w * 0.15, h * 0.07, seed + 99, pal, 0.85);
+}
+
+// Yerdeki çim/ot tutamı
+function paintGrassTuft(ctx, x, y, scale, seed, color) {
+  const R = rng(seed);
+  const segs = [];
+  for (let i = 0; i < 9; i++) {
+    const bx = x + (R() - 0.5) * 16 * scale;
+    const h = (10 + R() * 16) * scale;
+    const lean = (R() - 0.5) * 12 * scale;
+    segs.push([bx, y, bx + lean * 0.4, y - h * 0.6, bx + lean, y - h]);
+  }
+  strokeBatch(ctx, segs, color, 1.6 * scale, 0.72, seed);
+}
+
+// Yapraklı ot / yer altı
+function paintUndergrowth(ctx, x, y, scale, seed, pal) {
+  const R = rng(seed);
+  for (let i = 0; i < 4; i++) {
+    const px = x + (R() - 0.5) * 30 * scale;
+    const py = y + (R() - 0.5) * 8 * scale;
+    Cinema.paint.mass(ctx, blobPts(px, py, 12 * scale * (0.7 + R() * 0.6), 7 * scale * (0.6 + R() * 0.5), seed + i * 5, 0.4, 12), i % 2 ? pal.deep : pal.mid, {
+      seed: seed + i * 5, lightDir: LD, inkWidth: 0.7, inkAlpha: 0.3, hatchAlpha: 0.06,
+    });
+  }
+  strokeBatch(ctx, fringeStrokes(x, y - 5 * scale, 20 * scale, 9 * scale, 26, seed + 3, 8 * scale), pal.needle, 1.3 * scale, 0.5, seed);
+}
+
+// Yerdeki yaprak dökümü (yakın zemin dokusu — karanlık bandı kırar)
+function paintLeafLitter(ctx, x, y, wdt, seed) {
+  const R = rng(seed);
+  const cols = ['#8a7a4e', '#a08a56', '#6d7a44', '#b09258', '#5f6b3c'];
+  for (let i = 0; i < 26; i++) {
+    const px = x + (R() - 0.5) * wdt;
+    const py = y + (R() - 0.5) * 26;
+    const a = R() * TAU;
+    const rx = 4 + R() * 7, ry = 2 + R() * 3.5;
+    ctx.save();
+    ctx.globalAlpha *= 0.45 + R() * 0.4;
+    ctx.translate(px, py);
+    ctx.rotate(a);
+    Cinema.paint.mass(ctx, blobPts(0, 0, rx, ry, seed + i * 3, 0.4, 10), cols[i % cols.length], {
+      seed: seed + i * 3, lightDir: LD, inkWidth: 0, hatchAlpha: 0,
+    });
+    ctx.restore();
+  }
+}
+
+// Yerdeki kuru dal (yakın plan kırılma unsuru)
+function paintFallenBranch(ctx, x, y, len, seed, pal) {
+  const R = rng(seed);
+  const pts = [];
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const u = i / (n - 1);
+    pts.push([x + u * len, y - Math.sin(u * PI) * 6 + (R() - 0.5) * 4]);
+  }
+  // ana gövde
+  const segs = [];
+  for (let i = 0; i < n - 1; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const wdt = 5.5 * (1 - i / n) + 1.6;
+    segs.push([a[0], a[1] - wdt, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - wdt * 0.6, b[0], b[1] - wdt * 0.4]);
+    segs.push([a[0], a[1] + wdt, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + wdt * 0.6, b[0], b[1] + wdt * 0.4]);
+  }
+  strokeBatch(ctx, segs, pal.trunk, 3.4, 0.9, seed);
+  // yan dallar
+  const twig = [];
+  for (let i = 0; i < 4; i++) {
+    const p = pts[1 + (i % 3)];
+    twig.push([p[0], p[1], p[0] + (R() - 0.5) * 26, p[1] - 14 - R() * 14, p[0] + (R() - 0.5) * 40, p[1] - 24 - R() * 22]);
+  }
+  strokeBatch(ctx, twig, pal.trunk, 2.0, 0.8, seed + 3);
+  // dökülen yapraklar
+  for (let i = 0; i < 7; i++) {
+    const p = pts[Math.floor(R() * n)];
+    ctx.save();
+    ctx.globalAlpha *= 0.6;
+    Cinema.paint.mass(ctx, blobPts(p[0] + (R() - 0.5) * 18, p[1] + 4 + R() * 6, 5 + R() * 5, 2.6 + R() * 2.4, seed + 20 + i, 0.4, 10), '#8d7a46', {
+      seed: seed + 20 + i, inkWidth: 0, hatchAlpha: 0,
+    });
+    ctx.restore();
+  }
+}
+
+// Eğrelti (fern) — P03 ön planı için
+function paintFern(ctx, x, y, len, seed, color, alpha) {  const R = rng(seed);
+  const segs = [];
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    const px = x + Math.sin(t * 2.2) * len * 0.34 + (R() - 0.5) * 10;
+    const py = y - t * len;
+    const lw = (1 - Math.abs(t - 0.35) * 1.1) * len * 0.30;
+    for (let k = 0; k < 7; k++) {
+      const s = (k / 6 - 0.5) * 2;
+      const ex = px + s * lw;
+      const ey = py - lw * 0.45 - R() * 4;
+      segs.push([px, py, px + s * lw * 0.5, py - lw * 0.2, ex, ey]);
+    }
+  }
+  strokeBatch(ctx, segs, color, 2.0, alpha, seed);
+}
+
+// Kırık çiçek (papatya) — kırmızı aksan
+function paintPoppy(ctx, x, y, scale, seed) {
+  const R = rng(seed);
+  const h = 30 * scale;
+  const sway = (R() - 0.5) * 10 * scale;
+  ctx.save();
+  ctx.strokeStyle = '#3d5c3c';
+  ctx.lineWidth = 1.9 * scale;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.quadraticCurveTo(x + sway * 0.4, y - h * 0.55, x + sway, y - h);
+  ctx.stroke();
+  // yaprak
+  Cinema.paint.mass(ctx, blobPts(x + sway * 0.4 + 6 * scale, y - h * 0.42, 6.5 * scale, 3.0 * scale, seed + 5, 0.4, 10), '#41663f', {
+    seed: seed + 5, lightDir: LD, inkWidth: 0.8, inkAlpha: 0.4, hatchAlpha: 0.08,
+  });
+  const px = x + sway, py = y - h;
+  const r = 7.2 * scale;
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.26 + R() * 0.5;
+    Cinema.paint.mass(ctx, blobPts(px + Math.cos(a) * r * 0.44, py + Math.sin(a) * r * 0.34, r * 0.62, r * 0.42, seed + 20 + i * 3, 0.3, 12), i === 2 ? '#cf3b34' : '#b52a2c', {
+      seed: seed + 20 + i * 3, lightDir: LD, inkWidth: 0.6, inkAlpha: 0.28, hatchAlpha: 0,
+    });
+  }
+  ctx.save();
+  ctx.globalAlpha *= 0.7;
+  Cinema.paint.mass(ctx, blobPts(px - r * 0.18, py - r * 0.20, r * 0.34, r * 0.24, seed + 40, 0.35, 10), '#e4664f', {
+    seed: seed + 40, inkWidth: 0, hatchAlpha: 0,
+  });
+  ctx.restore();
+  ctx.fillStyle = '#241514';
+  ctx.beginPath(); ctx.arc(px, py + 0.6 * scale, r * 0.24, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// Düzensiz kayrak + yosun — gri hap elips yasak
+function paintRock(ctx, x, y, rx, ry, seed, col) {
+  Cinema.paint.stone(ctx, x, y, rx, ry, seed, { color: col, lightDir: LD, rimColor: '#d8c9a4', moss: true });
+}
+
+// Yumuşak atmosfer bandı (sis)
+function mistBand(ctx, y0, y1, color, alpha) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, 'rgba(232,238,214,0)');
+  g.addColorStop(0.55, color);
+  g.addColorStop(1, 'rgba(232,238,214,0)');
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.fillStyle = g;
+  ctx.fillRect(0, y0, W, y1 - y0);
+  ctx.restore();
+}
+
+// Sıcak ışık huzmesi (tam tuval, kırpılmaz)
+function sunShafts(ctx, t, warm, strength) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const shafts = [
+    { x: -40, w: 150, a: 0.44, ph: 0.0, s: 1.0 },
+    { x: 260, w: 190, a: 0.40, ph: 1.3, s: 0.9 },
+    { x: 620, w: 140, a: 0.46, ph: 2.6, s: 0.62 },
+    { x: 930, w: 120, a: 0.42, ph: 3.9, s: 0.5 },
+  ];
+  for (const s of shafts) {
+    const pulse = 0.80 + 0.20 * Math.sin(t * 0.7 + s.ph);
+    const drift = Math.sin(t * 0.26 + s.ph) * 22;
+    const g = ctx.createLinearGradient(s.x + drift, -60, s.x + drift + 420, H + 40);
+    g.addColorStop(0, warm);
+    g.addColorStop(0.6, 'rgba(255,224,150,0.05)');
+    g.addColorStop(1, 'rgba(255,224,150,0)');
+    ctx.globalAlpha = pulse * s.s * strength;
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(s.x + drift, -60);
+    ctx.lineTo(s.x + drift + s.w, -60);
+    ctx.lineTo(s.x + drift + s.w + 430, H + 40);
+    ctx.lineTo(s.x + drift + 300, H + 40);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Toz zerrecikleri / polen
+function drawMotes(ctx, t, count, color, alpha, seed) {
+  const R = rng(seed);
+  ctx.save();
+  ctx.fillStyle = color;
+  for (let i = 0; i < count; i++) {
+    const bx = R() * W;
+    const by = R() * (H - 90);
+    const spd = 7 + R() * 15;
+    const x = ((bx + t * spd) % (W + 60)) - 30;
+    const y = by + Math.sin(t * (0.8 + R()) + i) * 20;
+    const rad = 1.1 + R() * 2.6;
+    ctx.globalAlpha = alpha * (0.35 + 0.65 * Math.sin(t * 2.1 + i * 1.7));
+    ctx.beginPath();
+    ctx.arc(x, y, rad, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+// ================= KATMAN SİSTEMİ (statik dünya bir kez boyanır) =================
+// Bir katmanın tuvali dünya koordinatlarında çizilir; oy = -70 olduğundan
+// boyama bağlamı translate(0, 70) ile kaydırılır.
+function makeLayer(camMin, camMax, p, extra) {
+  const ox = camMin * p - (extra || 260);
+  const ox2 = camMax * p + W + (extra || 260);
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(ox2 - ox);
+  cv.height = H + 140;
+  const c = cv.getContext('2d');
+  c.translate(0, 70);
+  return { cv, c, ox, oy: -70, p };
+}
+function layerDraw(ctx, L, camX, panY) {
+  ctx.drawImage(L.cv, L.ox - camX * L.p, L.oy - panY);
+}
+
+// ---------- ORMAN: beş derinlik düzlemi ----------
+const FOREST_CAM = { min: 200, max: 910 };
+
+function buildForestLayers() {
+  const layers = [];
+  const pal = {
+    ridge: { deep: '#8ea791', mid: '#9db49b', lit: '#c3cfb4', rim: '#e2e8ce', trunk: '#6f7d72', needle: '#7d9580' },
+    far: { deep: '#54725e', mid: '#67856f', lit: '#a9bd98', rim: '#d3dcb8', trunk: '#4f5c55', needle: '#6d8876' },
+    mid: { deep: '#2f4a37', mid: '#456a49', lit: '#87a663', rim: '#c6d492', trunk: '#4a3728', needle: '#547a4e' },
+    near: { deep: '#2f4b34', mid: '#3b5b3d', lit: '#7d9c57', rim: '#bccb84', trunk: '#3b2b21', needle: '#456b41' },
+  };
+
+  // ---- 1. Uzak sırt (p=0.10) ----
+  {
+    const L = makeLayer(FOREST_CAM.min, FOREST_CAM.max, 0.10);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const ridge = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 42) {
+      ridge.push([X(wx), 402 + Math.sin(wx * 0.0042) * 13 + Math.sin(wx * 0.011) * 5]);
+    }
+    ridge.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, ridge, pal.ridge.deep, { seed: 410, lightDir: LD, inkWidth: 0, hatchAlpha: 0.12, hatchGap: 11 });
+    for (let i = 0; i < 26; i++) {
+      const wx = L.ox + 40 + i * 74 + (i % 3) * 19;
+      const py = 402 + Math.sin(wx * 0.0042) * 13 + Math.sin(wx * 0.011) * 5;
+      paintPine(c, X(wx), py + 4, 46 + (i % 4) * 16, 42 + (i % 3) * 12, 4200 + i * 11, pal.ridge);
+    }
+    const floor = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 60) floor.push([X(wx), 424 + Math.sin(wx * 0.005) * 8]);
+    floor.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, floor, pal.ridge.mid, { seed: 415, lightDir: LD, inkWidth: 0, hatchAlpha: 0.1, hatchGap: 13 });
+    layers.push(L);
+  }
+
+  // ---- 2. Sisli uzak çamlar (p=0.22) ----
+  {
+    const L = makeLayer(FOREST_CAM.min, FOREST_CAM.max, 0.22);
+    const c = L.c, X = (wx) => wx - L.ox;
+    for (let i = 0; i < 24; i++) {
+      const wx = L.ox + 20 + i * 96 + (i % 5) * 27;
+      const h = 150 + (i % 5) * 46;
+      paintPine(c, X(wx), 440 + (i % 3) * 7, h, 78 + (i % 4) * 22, 4300 + i * 13, pal.far);
+    }
+    const floor = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 60) floor.push([X(wx), 444 + Math.sin(wx * 0.005 + 1) * 7]);
+    floor.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, floor, pal.far.deep, { seed: 435, lightDir: LD, inkWidth: 0, hatchAlpha: 0.1, hatchGap: 12 });
+    layers.push(L);
+  }
+
+  // ---- 3. Orta plan ağaçlar (p=0.46) ----
+  {
+    const L = makeLayer(FOREST_CAM.min, FOREST_CAM.max, 0.46);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const trees = [
+      { wx: -180, oak: true, h: 400, w: 300 }, { wx: 210, oak: false, h: 370, w: 210 },
+      { wx: 560, oak: true, h: 440, w: 340 }, { wx: 900, oak: false, h: 350, w: 200 },
+      { wx: 1260, oak: true, h: 410, w: 310 }, { wx: 1620, oak: false, h: 380, w: 230 },
+      { wx: 1980, oak: true, h: 430, w: 330 }, { wx: 2360, oak: false, h: 360, w: 205 },
+      { wx: 2720, oak: true, h: 420, w: 320 },
+    ];
+    trees.forEach((t, i) => {
+      const base = 462 + (i % 3) * 8;
+      if (t.oak) paintOak(c, X(t.wx), base, t.h, t.w, 5000 + i * 37, pal.mid);
+      else paintPine(c, X(t.wx), base, t.h, t.w, 5200 + i * 29, pal.mid);
+    });
+    for (let i = 0; i < 34; i++) {
+      const wx = L.ox + 30 + i * 78 + (i % 3) * 31;
+      Cinema.paint.canopy(c, X(wx), 448 + (i % 4) * 6, 48 + (i % 3) * 18, 30 + (i % 2) * 14, [pal.mid.deep, pal.mid.mid, pal.mid.lit, pal.mid.rim], 5600 + i * 17);
+    }
+    const floor = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 54) floor.push([X(wx), 450 + Math.sin(wx * 0.006) * 9]);
+    floor.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, floor, pal.mid.deep, { seed: 5400, lightDir: LD, inkWidth: 0, hatchAlpha: 0.12, hatchGap: 10 });
+    layers.push(L);
+  }
+
+  // ---- 4. Zemin + patika + bitki örtüsü (p=1.0) ----
+  {
+    const L = makeLayer(FOREST_CAM.min, FOREST_CAM.max, 1.0, 300);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const x0 = L.ox, x1 = L.ox + L.cv.width;
+    const ground = [[X(x0), 720]];
+    for (let wx = x0; wx <= x1; wx += 34) ground.push([X(wx), forestGroundY(wx) - 46]);
+    ground.push([X(x1), 720]);
+    Cinema.paint.ground(c, ground, pal.near.deep, { seed: 5700, lightDir: LD });
+    // yakın zemin dokusu: yaprak dökümü + ışık lekeleri (karanlık bandı kırar)
+    for (let i = 0; i < 120; i++) {
+      const wx = x0 + 24 + i * ((x1 - x0) / 120);
+      const gy = forestGroundY(wx);
+      paintLeafLitter(c, X(wx), gy + 40 + (i % 3) * 12, 90, 5700 + i * 11);
+    }
+    for (let i = 0; i < 34; i++) {
+      const wx = x0 + 60 + i * ((x1 - x0) / 34);
+      const gy = forestGroundY(wx);
+      paintFallenBranch(c, X(wx), gy + 52 + (i % 4) * 10, 70 + (i % 3) * 26, 5720 + i * 13, pal.near);
+    }
+    // toprak patika şeridi — yürüme çizgisi (gy) bandın ORTASINDA kalır
+    const top = [], bot = [];
+    for (let wx = x0; wx <= x1; wx += 26) {
+      const gy = forestGroundY(wx);
+      const wdt = 25 + 7 * Math.sin(wx * 0.0042);
+      top.push([X(wx), gy - wdt]);
+      bot.unshift([X(wx), gy + wdt + 5 * Math.sin(wx * 0.009)]);
+    }
+    Cinema.paint.ground(c, top.concat(bot), '#5c432c', { seed: 5710, lightDir: LD });
+    for (let i = 0; i < 90; i++) {
+      const wx = x0 + 18 + i * ((x1 - x0) / 90);
+      const gy = forestGroundY(wx);
+      const side = i % 2 ? 1 : -1;
+      Cinema.paint.dryBrush(c, [
+        [X(wx), gy + side * (18 + (i % 4) * 3)],
+        [X(wx) + 16, gy + side * (22 + (i % 3) * 2)],
+        [X(wx) + 28, gy + side * (16 + (i % 5))],
+      ], i % 3 ? '#4d6a38' : '#3f3424', 5.5, { seed: 5712 + i, alpha: 0.34, bristles: 4 });
+    }
+    const rutA = [], rutB = [];
+    for (let wx = x0 + 20; wx <= x1 - 20; wx += 28) {
+      const gy = forestGroundY(wx);
+      rutA.push([X(wx), gy - 7 + Math.sin(wx * 0.018) * 3]);
+      rutB.push([X(wx), gy + 9 + Math.sin(wx * 0.015 + 1) * 3]);
+    }
+    Cinema.paint.dryBrush(c, rutA, '#3a2818', 4.2, { seed: 5720, alpha: 0.34, bristles: 4 });
+    Cinema.paint.dryBrush(c, rutB, '#4a3420', 3.6, { seed: 5721, alpha: 0.30, bristles: 4 });
+    for (let i = 0; i < 48; i++) {
+      const wx = x0 + 30 + i * ((x1 - x0) / 48);
+      const gy = forestGroundY(wx);
+      Cinema.paint.stone(c, X(wx) + ((i % 5) - 2) * 7, gy + 6 + (i % 3) * 4, 5 + (i % 3) * 2, 2.4 + (i % 2), 5730 + i, {
+        color: i % 2 ? '#7a7164' : '#8a7d6c', lightDir: LD, moss: i % 3 !== 0,
+      });
+    }
+    // otlar yalnızca patikanın İKİ KENARINDA (yürüme çizgisini kapatmasın)
+    for (let i = 0; i < 340; i++) {
+      const wx = x0 + 16 + i * ((x1 - x0) / 340);
+      const gy = forestGroundY(wx);
+      const near = i % 2;
+      const edge = near ? gy + 30 : gy - 30;
+      paintGrassTuft(c, X(wx) + ((i % 5) - 2) * 9, edge + ((i % 3) - 1) * 6, 0.7 + (i % 3) * 0.25, 5800 + i * 7, i % 4 === 0 ? '#7c9a5c' : '#5d7c4a');
+    }
+    for (let i = 0; i < 76; i++) {
+      const wx = x0 + 24 + i * ((x1 - x0) / 76);
+      const gy = forestGroundY(wx);
+      const edge = i % 3 === 0 ? gy + 34 : gy - 34;
+      paintUndergrowth(c, X(wx), edge + ((i % 3) - 1) * 5, 0.8 + (i % 3) * 0.3, 5900 + i * 11, pal.near);
+    }
+    for (let i = 0; i < 30; i++) {
+      const wx = x0 + 50 + i * ((x1 - x0) / 30) + (i % 3) * 17;
+      const gy = forestGroundY(wx);
+      const edge = i % 4 === 0 ? gy + 32 : gy - 32;
+      paintPoppy(c, X(wx), edge + ((i % 3) - 1) * 6, 0.85 + (i % 3) * 0.22, 6100 + i * 13);
+    }
+    for (let i = 0; i < 11; i++) {
+      const wx = x0 + 160 + i * ((x1 - x0) / 11);
+      const gy = forestGroundY(wx);
+      paintRock(c, X(wx), gy + 24, 16 + (i % 3) * 8, 8 + (i % 2) * 4, 6300 + i * 17, '#7d766a');
+    }
+    for (let i = 0; i < 40; i++) {
+      const wx = x0 + 40 + i * ((x1 - x0) / 40);
+      const gy = forestGroundY(wx);
+      const g = c.createRadialGradient(X(wx), gy + 6, 2, X(wx), gy + 6, 46 + (i % 3) * 20);
+      g.addColorStop(0, 'rgba(255,236,176,0.20)');
+      g.addColorStop(1, 'rgba(255,236,176,0)');
+      c.save();
+      c.globalCompositeOperation = 'screen';
+      c.fillStyle = g;
+      c.fillRect(X(wx) - 70, gy - 60, 140, 140);
+      c.restore();
+    }
+    layers.push(L);
+  }
+
+  // ---- 5. bulanık ön plan çerçevesi (p=1.45) — doğrudan geniş katmana çizilir, kenar kırpması olmaz! ----
+  {
+    const L = makeLayer(FOREST_CAM.min, FOREST_CAM.max, 1.45, 300);
+    const c = L.c, X = (wx) => wx - L.ox;
+    c.save();
+    c.filter = 'blur(8px)';
+    for (let i = 0; i < 8; i++) {
+      const wx = L.ox + 180 + i * 440;
+      const ox = X(wx);
+      const R = rng(7000 + i);
+      const segs = [];
+      for (let k = 0; k < 4; k++) {
+        const x0 = ox + k * 110 + R() * 40;
+        segs.push([x0, -85, x0 + 55 + R() * 55, 22, x0 + 110 + R() * 65, 92 + R() * 36]);
+      }
+      strokeBatch(c, segs, '#24401f', 12, 0.72, 7000 + i);
+      for (let k = 0; k < 6; k++) {
+        const px = ox + 30 + R() * 390, py = -20 + R() * 98;
+        c.globalAlpha = 0.68;
+        Cinema.paint.mass(c, blobPts(px, py, 28 + R() * 34, 16 + R() * 16, 7100 + i * 17 + k, 0.4, 14), '#1e3a22', {
+          seed: 7100 + i * 17 + k, inkWidth: 0, hatchAlpha: 0,
+        });
+      }
+      c.globalAlpha = 1;
+      const segs2 = [];
+      for (let k = 0; k < 14; k++) {
+        const bx = ox + k * 34 + R() * 20;
+        segs2.push([bx, 720, bx + (R() - 0.5) * 40, 620, bx + (R() - 0.5) * 65, 560 + R() * 50]);
+      }
+      strokeBatch(c, segs2, '#1b331c', 13, 0.80, 7200 + i);
+      const lightSegs = [];
+      for (let k = 0; k < 12; k++) {
+        const bx = ox + k * 38 + R() * 22;
+        lightSegs.push([bx, 710, bx + (R() - 0.5) * 22, 640, bx + (R() - 0.5) * 42, 588 + R() * 55]);
+      }
+      strokeBatch(c, lightSegs, '#7b9450', 7, 0.55, 7250 + i);
+    }
+    c.restore();
+    layers.push(L);
+  }
+
+  return layers;
+}
+
+// ---------- ALACAKANARLIK KULÜBE MEYDANI (P06) ----------
+const COTTAGE_CAM = { min: 300, max: 560 };
+// Beş taş basamağın merkezleri dünya koordinatında; zemin eğrisi bunların
+// ÜZERİNDEN geçer, ayaklar taşın üst yüzeyine oturur.
+const COTTAGE_STONES = [[520, 508], [646, 490], [764, 472], [876, 455], [982, 442]];
+const COTTAGE_GROUND_TABLE = [
+  [-320, 564], [-40, 542], [180, 525], [380, 513], [520, 508],
+  [646, 490], [764, 472], [876, 455], [982, 442], [1070, 434],
+  [1260, 432], [1700, 430], [2600, 428],
+];
+function cottageGroundY(wx) {
+  const T = COTTAGE_GROUND_TABLE;
+  if (wx <= T[0][0]) return T[0][1];
+  for (let i = 0; i < T.length - 1; i++) {
+    if (wx <= T[i + 1][0]) {
+      const u = (wx - T[i][0]) / (T[i + 1][0] - T[i][0]);
+      return T[i][1] + (T[i + 1][1] - T[i][1]) * u;
+    }
+  }
+  return T[T.length - 1][1];
+}
+
+function buildCottageLayers() {
+  const layers = [];
+  const palDusk = {
+    trunk: '#1e1a17', deep: '#101c18', mid: '#16251e', lit: '#24382a', rim: '#57683f', needle: '#1a2c22',
+  };
+
+  // ---- uzak çamlar (p=0.12) ----
+  {
+    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 0.12);
+    const c = L.c, X = (wx) => wx - L.ox;
+    for (let i = 0; i < 22; i++) {
+      const wx = L.ox + 20 + i * 92 + (i % 4) * 25;
+      paintPine(c, X(wx), 396 + (i % 3) * 6, 120 + (i % 5) * 40, 62 + (i % 3) * 18, 8000 + i * 13, {
+        trunk: '#1a1e24', deep: '#101720', mid: '#16202a', lit: '#24313a', rim: '#4a525e', needle: '#182430',
+      });
+    }
+    const floor = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 60) floor.push([X(wx), 402 + Math.sin(wx * 0.006 + 2) * 7]);
+    floor.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, floor, '#182430', { seed: 8100, lightDir: LD, inkWidth: 0, hatchAlpha: 0.1, hatchGap: 12 });
+    layers.push(L);
+  }
+
+  // ---- teras ağaçları / tepe (p=0.45) ----
+  {
+    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 0.45);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const floor = [[X(L.ox), 720]];
+    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 48) floor.push([X(wx), 442 + Math.sin(wx * 0.0055 + 0.7) * 12]);
+    floor.push([X(L.ox + L.cv.width), 720]);
+    Cinema.paint.mass(c, floor, '#243630', { seed: 8200, lightDir: LD, inkWidth: 0, hatchAlpha: 0.12, hatchGap: 10 });
+    for (let i = 0; i < 12; i++) {
+      const wx = L.ox + 40 + i * 170 + (i % 3) * 40;
+      paintOak(c, X(wx), 440 + (i % 3) * 6, 250 + (i % 4) * 60, 170 + (i % 3) * 40, 8300 + i * 31, palDusk);
+    }
+    for (let i = 0; i < 20; i++) {
+      const wx = L.ox + 40 + i * 100;
+      paintFoliage(c, X(wx), 440 + (i % 3) * 7, 36 + (i % 3) * 14, 22 + (i % 2) * 10, 8400 + i * 19, palDusk, 0.6);
+    }
+    layers.push(L);
+  }
+
+  // ---- ana katman: zemin, kulübe, beş taş basamak (p=1.0) ----
+  {
+    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 1.0, 320);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const x0 = L.ox, x1 = L.ox + L.cv.width;
+
+    // ---- zemin (akşam çayırı) ----
+    const ground = [[X(x0), 720]];
+    for (let wx = x0; wx <= x1; wx += 30) ground.push([X(wx), cottageGroundY(wx) - 15]);
+    ground.push([X(x1), 720]);
+    Cinema.paint.ground(c, ground, '#2c4133', { seed: 8600, lightDir: LD });
+    for (let i = 0; i < 260; i++) {
+      const wx = x0 + 20 + i * ((x1 - x0) / 260);
+      paintGrassTuft(c, X(wx), cottageGroundY(wx) - 10 + (i % 3) * 6, 0.65 + (i % 3) * 0.25, 8700 + i * 7, i % 5 === 0 ? '#3f5a3c' : '#2d4632');
+    }
+    for (let i = 0; i < 40; i++) {
+      const wx = x0 + 30 + i * ((x1 - x0) / 40);
+      paintUndergrowth(c, X(wx), cottageGroundY(wx) - 4 + (i % 3) * 5, 0.75 + (i % 3) * 0.3, 8800 + i * 11, { deep: '#1d2e26', mid: '#2c4735', lit: '#456b45', rim: '#7d9a63', needle: '#33513a' });
+    }
+    for (let i = 0; i < 16; i++) {
+      const wx = x0 + 70 + i * ((x1 - x0) / 16);
+      paintPoppy(c, X(wx), cottageGroundY(wx) - 8 + (i % 3) * 6, 0.7 + (i % 3) * 0.2, 8900 + i * 13);
+    }
+
+    // ---- kulübe (sağda, teras üstünde): okunur ahşap ev, oval leke değil ----
+    const cx = 1240, cy = 432;
+    // bacadan yükselen duman
+    c.save();
+    for (let i = 0; i < 7; i++) {
+      const ph = i / 7;
+      const sx = cx + 118 + Math.sin(i * 1.7) * 16 + ph * 26;
+      const sy = cy - 292 - ph * 96;
+      c.globalAlpha = (1 - ph) * 0.16;
+      c.fillStyle = '#b9b3bd';
+      c.beginPath(); c.arc(sx, sy, 12 + ph * 26, 0, TAU); c.fill();
+    }
+    c.restore();
+    Cinema.paint.mass(c, [
+      [cx + 96, cy - 292], [cx + 132, cy - 292], [cx + 136, cy - 188], [cx + 92, cy - 188],
+    ], '#3d3a3f', { seed: 8500, lightDir: LD, inkWidth: 1.2, inkAlpha: 0.5, hatchAlpha: 0.22, hatchGap: 5 });
+    // Opaque plaster/daub wall first with stone foundation plinth and storybook half-timbering.
+    c.save();
+    c.fillStyle = '#cbb08c';
+    c.fillRect(cx - 220, cy - 188, 408, 200);
+    c.restore();
+    Cinema.paint.mass(c, [
+      [cx - 216, cy - 186], [cx + 182, cy - 186], [cx + 186, cy + 10], [cx - 220, cy + 10],
+    ], '#c8aa84', { seed: 8510, lightDir: LD, rimColor: null, inkWidth: 1.0, inkAlpha: 0.42, hatchAlpha: 0.04, hatchGap: 10 });
+    // Stone plinth at base
+    Cinema.paint.mass(c, [
+      [cx - 222, cy - 18], [cx + 188, cy - 18], [cx + 190, cy + 12], [cx - 224, cy + 12],
+    ], '#686259', { seed: 8511, lightDir: LD, inkWidth: 0.9, inkAlpha: 0.45, hatchAlpha: 0.08, hatchGap: 8 });
+    const timber = '#462f21';
+    const beams = [
+      [[cx - 212, cy - 182], [cx - 216, cy + 8]],
+      [[cx + 176, cy - 182], [cx + 180, cy + 8]],
+      [[cx - 214, cy - 178], [cx + 178, cy - 178]],
+      [[cx - 216, cy - 22], [cx + 180, cy - 22]],
+      // Half-timber diagonal braces instead of a wireframe grid
+      [[cx - 212, cy - 110], [cx - 156, cy - 178]],
+      [[cx + 176, cy - 110], [cx + 120, cy - 178]],
+      [[cx + 30, cy - 22], [cx + 30, cy - 178]],
+    ];
+    beams.forEach((seg, i) => {
+      Cinema.paint.gouache(c, seg, timber, 10.5, { seed: 8524 + i, load: 0.94, dryEnd: 0.06, alpha: 0.96, bristles: 3 });
+      Cinema.paint.gouache(c, [[seg[0][0] + 1.8, seg[0][1]], [seg[1][0] + 1.8, seg[1][1]]], '#6d4a34', 2.4, {
+        seed: 8540 + i, load: 0.65, dryEnd: 0.2, alpha: 0.35, bristles: 2,
+      });
+    });
+    // beşik çatı: iki eğimli düzlem + saçak, mantar/oval kütle değil
+    c.save();
+    c.fillStyle = '#4f332c';
+    c.beginPath();
+    c.moveTo(cx - 252, cy - 166); c.lineTo(cx + 2, cy - 324); c.lineTo(cx + 252, cy - 162); c.closePath();
+    c.fill();
+    c.restore();
+    Cinema.paint.mass(c, [
+      [cx - 252, cy - 166], [cx - 4, cy - 320], [cx + 14, cy - 320], [cx - 8, cy - 176],
+    ], '#633e34', { seed: 8520, lightDir: LD, rimColor: '#9c7464', inkWidth: 1.2, inkAlpha: 0.45, hatchAlpha: 0.08, hatchGap: 8 });
+    Cinema.paint.mass(c, [
+      [cx - 4, cy - 320], [cx + 14, cy - 320], [cx + 252, cy - 162], [cx + 18, cy - 172],
+    ], '#3d2c28', { seed: 8521, lightDir: LD, rimColor: null, inkWidth: 1.2, inkAlpha: 0.45, hatchAlpha: 0.08, hatchGap: 8 });
+    Cinema.paint.mass(c, [
+      [cx - 260, cy - 164], [cx + 260, cy - 160], [cx + 250, cy - 144], [cx - 250, cy - 146],
+    ], '#241b18', { seed: 8522, lightDir: LD, inkWidth: 1.1, hatchAlpha: 0.10 });
+    for (let row = 0; row < 8; row++) {
+      const yy = cy - 306 + row * 18;
+      const hw = 40 + row * 28;
+      const Rsh = rng(8530 + row);
+      for (let sx = cx - hw; sx < cx + hw - 14; sx += 26) {
+        const tone = (row + Math.floor(sx / 26)) % 3 === 0 ? '#6e4538' : ((row + Math.floor(sx / 26)) % 3 === 1 ? '#4a3128' : '#5b3b30');
+        c.save();
+        c.fillStyle = sx < cx + 6 ? tone : '#3c2924';
+        c.globalAlpha = 0.72 + Rsh() * 0.22;
+        c.beginPath();
+        c.moveTo(sx, yy);
+        c.lineTo(sx + 23, yy + (Rsh() - 0.5) * 1.5);
+        c.lineTo(sx + 21, yy + 14);
+        c.quadraticCurveTo(sx + 10, yy + 17, sx - 1, yy + 13);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = 'rgba(28,18,14,0.35)';
+        c.lineWidth = 0.8;
+        c.stroke();
+        c.restore();
+      }
+    }
+    const wxw = cx + 92, wy = cy - 124;
+    Cinema.paint.mass(c, [
+      [wxw - 40, wy - 34], [wxw + 40, wy - 34], [wxw + 40, wy + 30], [wxw - 40, wy + 30],
+    ], '#ffc978', { seed: 8530, inkWidth: 2.6, inkColor: '#241812', hatchAlpha: 0 });
+    c.save();
+    c.strokeStyle = '#33221a'; c.lineWidth = 3.4;
+    c.beginPath();
+    c.moveTo(wxw, wy - 34); c.lineTo(wxw, wy + 30);
+    c.moveTo(wxw - 40, wy - 4); c.lineTo(wxw + 40, wy - 4);
+    c.stroke();
+    c.restore();
+    // kapı (açık, sıcak iç mekân)
+    const dx = cx - 108;
+    Cinema.paint.mass(c, [
+      [dx - 46, cy + 6], [dx - 46, cy - 118], [dx, cy - 146], [dx + 46, cy - 118], [dx + 46, cy + 6],
+    ], '#e6a25c', { seed: 8540, inkWidth: 3.2, inkColor: '#2a1b13', hatchAlpha: 0 });
+    Cinema.paint.mass(c, [
+      [dx - 28, cy + 2], [dx - 22, cy - 96], [dx + 18, cy - 108], [dx + 30, cy + 2],
+    ], '#8a4a28', { seed: 8541, inkWidth: 0.8, hatchAlpha: 0.12 });
+    Cinema.paint.mass(c, [
+      [dx + 44, cy - 116], [dx + 70, cy - 108], [dx + 70, cy + 8], [dx + 44, cy + 6],
+    ], '#4a3122', { seed: 8550, inkWidth: 1.6, inkAlpha: 0.5, hatchAlpha: 0.22 });
+    Cinema.paint.mass(c, [
+      [dx - 92, cy - 160], [dx + 78, cy - 160], [dx + 74, cy - 146], [dx - 88, cy - 146],
+    ], '#2f2018', { seed: 8560, inkWidth: 1.2, inkAlpha: 0.55, hatchAlpha: 0.2 });
+    // sundurma tahtası (kızın çıkacağı eşik)
+    Cinema.paint.mass(c, [
+      [cx - 250, cy + 4], [cx + 30, cy + 4], [cx + 40, cy + 40], [cx - 262, cy + 40],
+    ], '#463126', { seed: 8570, inkWidth: 1.3, inkAlpha: 0.5, hatchAlpha: 0.24 });
+    // fener (sol üstte → ana ışık yönü korunur)
+    const lx = dx - 62, ly = cy - 108;
+    c.save();
+    c.strokeStyle = '#1d1714'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(lx, cy - 150); c.lineTo(lx, ly - 12); c.stroke();
+    c.restore();
+    Cinema.paint.mass(c, [
+      [lx - 10, ly - 12], [lx + 10, ly - 12], [lx + 12, ly + 12], [lx - 12, ly + 12],
+    ], '#ffdc96', { seed: 8580, inkWidth: 2.0, inkColor: '#2b1d13', hatchAlpha: 0 });
+
+    // ---- BEŞ yosunlu alçak kayrak taş basamak (toprağa gömülü doğal yüzey) ----
+    COTTAGE_STONES.forEach((st, idx) => {
+      const sx = X(st[0]);
+      const sy = st[1];
+      // yumuşak toprak gölgesi (alçak profil)
+      const sg = c.createRadialGradient(sx + 2, sy + 6, 3, sx + 2, sy + 6, 48);
+      sg.addColorStop(0, 'rgba(6,10,12,0.48)');
+      sg.addColorStop(0.55, 'rgba(6,10,12,0.20)');
+      sg.addColorStop(1, 'rgba(6,10,12,0)');
+      c.save();
+      c.fillStyle = sg;
+      c.beginPath();
+      c.ellipse(sx + 2, sy + 6, 50, 11, 0, 0, TAU);
+      c.fill();
+      c.restore();
+      Cinema.paint.stone(c, sx, sy - 2, 42 + (idx % 2) * 4, 11 + (idx % 3), 9000 + idx * 7, {
+        color: idx % 2 ? '#8f887c' : '#9a9286', lightDir: LD, rimColor: '#ffd9a0', moss: true,
+      });
+      // taşın ön/kenar dibine sokulan otlar (toprağa gömülü hissi)
+      paintGrassTuft(c, sx - 28, sy + 4, 0.55, 9100 + idx * 3, '#52703b');
+      paintGrassTuft(c, sx + 22, sy + 5, 0.48, 9110 + idx * 3, '#5f7e43');
+      // ince yüzey çatlağı
+      strokeBatch(c, [
+        [sx - 24, sy - 4, sx - 12, sy - 6, sx - 2, sy - 3],
+        [sx + 8, sy - 5, sx + 18, sy - 6, sx + 24, sy - 3],
+      ], '#3f3d38', 1.2, 0.42, 9120 + idx * 3);
+    });
+    // son taş sundurma tahtasına değsin (kopukluk kalmasın)
+    Cinema.paint.mass(c, [
+      [X(986), 436], [X(1010), 428], [X(1030), 430], [X(1046), 438], [X(986), 448],
+    ], '#4a3629', { seed: 9130, inkWidth: 1.1, inkAlpha: 0.5, hatchAlpha: 0.2 });
+    layers.push(L);
+  }
+
+  // ---- bulanık ön plan (p=1.45) ----
+  {
+    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 1.45, 320);
+    const c = L.c, X = (wx) => wx - L.ox;
+    const small = document.createElement('canvas');
+    small.width = 620; small.height = 420;
+    const sc = small.getContext('2d');
+    for (let i = 0; i < 6; i++) {
+      const wx = L.ox + 120 + i * 330;
+      sc.clearRect(0, 0, small.width, small.height);
+      sc.save();
+      sc.filter = 'blur(11px)';
+      const R = rng(9200 + i);
+      const segs = [];
+      for (let k = 0; k < 14; k++) {
+        const bx = 20 + k * 44 + R() * 22;
+        segs.push([bx, 430, bx + (R() - 0.5) * 40, 300, bx + (R() - 0.5) * 76, 210 + R() * 90]);
+      }
+      strokeBatch(sc, segs, '#24402a', 13, 0.82, 9200 + i);
+      sc.restore();
+      c.drawImage(small, X(wx) - 30, 240);
+    }
+    layers.push(L);
+  }
+
+  return layers;
+}
+
+
+// ================= YAKIN PLAN ARKA PLANLARI (bake edilmiş bulanıklık) =================
+// Küçük tuvale bulanık çizilip büyütülür → "piksel kaybı" olmadan gerçek bokeh.
+function makeBokehLayer(camMin, camMax, p, opt) {
+  const L = makeLayer(camMin, camMax, p, 200);
+  const sw = 660, sh = 330;
+  const s = document.createElement('canvas');
+  s.width = sw; s.height = sh;
+  const sc = s.getContext('2d');
+  const R = rng(opt.seed);
+  sc.filter = 'blur(' + (opt.blur || 7) + 'px)';
+  // zemin bandı (bulanık çayır/orman tabanı)
+  const g = sc.createLinearGradient(0, sh * 0.46, 0, sh);
+  g.addColorStop(0, opt.groundTop);
+  g.addColorStop(0.35, opt.groundMid || opt.groundTop);
+  g.addColorStop(1, opt.groundBottom);
+  sc.fillStyle = g;
+  sc.fillRect(0, sh * 0.46, sw, sh * 0.54);
+  // yumuşak gövde lekeleri (arkadaki ağaç gövdeleri)
+  for (let i = 0; i < opt.trunks; i++) {
+    const bx = R() * sw;
+    const bw = 16 + R() * 40;
+    const bg = sc.createLinearGradient(bx, 0, bx + bw, 0);
+    bg.addColorStop(0, 'rgba(0,0,0,0)');
+    bg.addColorStop(0.5, opt.trunkCol);
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    sc.fillStyle = bg;
+    sc.fillRect(bx, -20, bw, sh * 0.66);
+  }
+  // üstte yumuşak yaprak kümeleri
+  for (let i = 0; i < 26; i++) {
+    const bx = R() * sw, by = R() * sh * 0.55;
+    const br = 26 + R() * 54;
+    const rg = sc.createRadialGradient(bx, by, 1, bx, by, br);
+    rg.addColorStop(0, opt.leafCols[i % opt.leafCols.length]);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    sc.fillStyle = rg;
+    sc.beginPath(); sc.arc(bx, by, br, 0, TAU); sc.fill();
+  }
+  // bokeh ışık noktaları
+  for (let i = 0; i < opt.blobs; i++) {
+    const bx = R() * sw, by = R() * sh * 0.80;
+    const br = 10 + R() * 30;
+    const rg = sc.createRadialGradient(bx, by, 1, bx, by, br);
+    rg.addColorStop(0, opt.blobCols[i % opt.blobCols.length]);
+    rg.addColorStop(0.75, opt.blobCols[i % opt.blobCols.length]);
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    sc.fillStyle = rg;
+    sc.beginPath(); sc.arc(bx, by, br, 0, TAU); sc.fill();
+  }
+  sc.filter = 'none';
+  L.c.drawImage(s, 0, -70, L.cv.width, L.cv.height);
+  // Unblurred dry-brush so a close-up bokeh plate is not a flat wash.
+  const R2 = rng(opt.seed + 77);
+  for (let i = 0; i < 120; i++) {
+    const bx = R2() * L.cv.width, by = R2() * L.cv.height;
+    Cinema.paint.dryBrush(L.c, [
+      [bx, by],
+      [bx + 10 + R2() * 22, by - 6 + R2() * 12],
+      [bx + 22 + R2() * 28, by + (R2() - 0.5) * 10],
+    ], i % 2 ? 'rgba(40,48,32,0.28)' : 'rgba(236,226,176,0.24)', 3.4 + R2() * 4.2, {
+      seed: opt.seed + 90 + i, alpha: 0.22 + R2() * 0.16, bristles: 4,
+    });
+  }
+  return L;
+}
+
+// GÜNLÜZ ışık huzmeleri ile sıcak üst ton
+function drawSky(ctx, t, dusk, twilight) {
+  let g;
+  if (twilight) {
+    g = ctx.createLinearGradient(0, 0, 0, H * 0.86);
+    g.addColorStop(0, '#5a4a52');
+    g.addColorStop(0.30, '#7a5c58');
+    g.addColorStop(0.58, '#b07a62');
+    g.addColorStop(0.80, '#d0946a');
+    g.addColorStop(1, '#e0a474');
+  } else {
+    const a = mix('#cddcc2', '#e2c894', dusk);
+    const b = mix('#a8c0a1', '#c9a978', dusk);
+    const c = mix('#7b9a7b', '#8d7a52', dusk);
+    g = ctx.createLinearGradient(0, 0, 0, H * 0.82);
+    g.addColorStop(0, a);
+    g.addColorStop(0.5, b);
+    g.addColorStop(1, c);
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  {
+    const Rsky = rng(twilight ? 77 : dusk > 0.4 ? 78 : 79);
+    ctx.save();
+    for (let i = 0; i < 70; i++) {
+      const sx = Rsky() * W, sy = Rsky() * H * 0.72;
+      ctx.globalAlpha = 0.05 + Rsky() * 0.08;
+      ctx.fillStyle = Rsky() > 0.5 ? '#fff4d4' : '#6d7f68';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 18 + Rsky() * 50, 8 + Rsky() * 18, Rsky() * 0.6, 0, TAU);
+      ctx.fill();
+    }
+    for (let i = 0; i < 90; i++) {
+      const sx = Rsky() * W, sy = 18 + Rsky() * H * 0.62;
+      Cinema.paint.dryBrush(ctx, [
+        [sx, sy],
+        [sx + 18 + Rsky() * 36, sy - 4 + Rsky() * 8],
+        [sx + 40 + Rsky() * 50, sy + (Rsky() - 0.5) * 10],
+      ], Rsky() > 0.5 ? '#fff6dc' : '#6a7d66', 3.2 + Rsky() * 4.5, {
+        seed: 80 + i, alpha: 0.10 + Rsky() * 0.12, bristles: 4,
+      });
+    }
+    ctx.restore();
+  }
+  if (twilight) {
+    // sol üstte alçalan güneşin son ışığı (ana ışık yönü korunur)
+    const gx = 130, gy = 96;
+    const rg = ctx.createRadialGradient(gx, gy, 10, gx, gy, 860);
+    rg.addColorStop(0, 'rgba(255,190,116,0.80)');
+    rg.addColorStop(0.32, 'rgba(236,150,98,0.42)');
+    rg.addColorStop(0.72, 'rgba(220,128,92,0.18)');
+    rg.addColorStop(1, 'rgba(228,140,92,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    // zemin üzerinde alçalan ışığın sıcak sisi (geçişi motive eder)
+    const hg = ctx.createLinearGradient(0, H * 0.45, W * 0.62, H);
+    hg.addColorStop(0, 'rgba(242,166,102,0.42)');
+    hg.addColorStop(0.45, 'rgba(230,146,92,0.18)');
+    hg.addColorStop(1, 'rgba(200,120,80,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  } else {
+    // sol üstte sabah güneşi
+    const sx = 200 - 0, sy = 116;
+    const rg = ctx.createRadialGradient(sx, sy, 14, sx, sy, 520);
+    rg.addColorStop(0, dusk > 0.5 ? 'rgba(255,214,152,0.66)' : 'rgba(255,247,206,0.72)');
+    rg.addColorStop(0.42, dusk > 0.5 ? 'rgba(246,180,116,0.24)' : 'rgba(243,233,178,0.24)');
+    rg.addColorStop(1, 'rgba(243,233,178,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = rg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+}
+
+// Altın saat geçişi (P05): sıcak altın ışık katmanı
+function goldenWash(ctx, amount) {
+  if (amount <= 0.001) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  const g = ctx.createLinearGradient(0, 0, W * 0.85, H);
+  g.addColorStop(0, 'rgba(255,196,110,' + (0.34 * amount) + ')');
+  g.addColorStop(0.45, 'rgba(255,168,86,' + (0.20 * amount) + ')');
+  g.addColorStop(1, 'rgba(120,90,120,' + (0.10 * amount) + ')');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  const g2 = ctx.createLinearGradient(0, 0, W, H);
+  g2.addColorStop(0, 'rgba(255,236,196,' + (0.10 + 0.22 * amount) + ')');
+  g2.addColorStop(1, 'rgba(190,150,120,' + (0.14 * amount) + ')');
+  ctx.fillStyle = g2;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+// Ön plan kütüğü (kurdun gölgeden çıkması için, her karede)
+function paintForegroundTrunk(ctx, x, baseY, h, w, seed) {
+  const R = rng(seed);
+  const tw = w * 0.5;
+  Cinema.paint.mass(ctx, [
+    [x - tw, baseY + 6], [x - tw * 0.86, baseY - h * 0.30], [x - tw * 0.62, baseY - h * 0.62],
+    [x - tw * 0.55, baseY - h * 0.92], [x + tw * 0.55, baseY - h * 0.92], [x + tw * 0.64, baseY - h * 0.60],
+    [x + tw * 0.88, baseY - h * 0.28], [x + tw, baseY + 6],
+  ], '#3d2f24', {
+    seed: seed, lightDir: LD, inkWidth: 1.6, inkAlpha: 0.55, hatchAlpha: 0.24, hatchGap: 5, hatchAngle: 1.5, wobAmp: 0.5,
+  });
+  ctx.save();
+  ctx.globalAlpha *= 0.6;
+  for (let i = 0; i < 6; i++) {
+    const my = baseY - h * (0.05 + R() * 0.6);
+    const mx = x + (R() - 0.5) * tw * 1.3;
+    Cinema.paint.mass(ctx, blobPts(mx, my, tw * (0.3 + R() * 0.5), tw * (0.22 + R() * 0.3), seed + 40 + i * 9, 0.45, 12), '#54703f', {
+      seed: seed + 40 + i * 9, inkWidth: 0, hatchAlpha: 0,
+    });
+  }
+  ctx.restore();
+  strokeBatch(ctx, [
+    [x - tw * 0.9, baseY + 5, x - tw * 2.2, baseY - 6, x - tw * 3.4, baseY + 2],
+    [x + tw * 0.9, baseY + 5, x + tw * 2.0, baseY - 4, x + tw * 3.2, baseY + 4],
+  ], '#33281f', 5.0, 0.9, seed + 3);
+}
+
+// ================= KARAKTER RİGİ =================
+const GIRL_BASE = {
+  skin: '#f0c8a8', hair: '#4f2c1a', hairStyle: 'braid', eyeColor: '#4c3222',
+  shirt: '#f3e9d8', skirt: '#324d3b', apron: '#ede3d0', cloak: '#9e1c24', hood: '#b4232c',
+  boots: '#4c2c1d', socks: '#eee4d0', basket: true,
+  lightDir: LD, rimColor: '#ffe9b8', seed: 112,
+};
+const WOLF_BASE = {
+  color: '#3f4754', ruffColor: '#a2abb8', eyeColor: '#f5b838',
+  lightDir: LD, rimColor: '#d0d7b8', seed: 224,
+};
+const GRANDMA_BASE = {
+  skin: '#e6bfa0', hair: '#d9d5ce', hairStyle: 'bun', eyeColor: '#4d3a2c',
+  shirt: '#e8dfd1', skirt: '#473c4b', apron: '#f0e7d8', shawl: '#7d443c',
+  boots: '#3d261c', socks: '#dcd2c2', ageLines: 0.7,
+  lightDir: LD, rimColor: '#ffda98', seed: 336,
+};
+
+const wolfCloseGround = (wx) => 478;
+const girlCloseGround = (wx) => 536;
+const porchGround = (wx) => 430;
+
+// Kurt, vektör düzlem hissi yerine "boyanmış kürk" okunsun diye
+// tampon tuvale çizilip hafifçe yumuşatılarak (blur) geri basılır ve
+// üstüne kuru fırça kürk dokusu eklenir.
+const WOLF_BUF = document.createElement('canvas');
+WOLF_BUF.width = W; WOLF_BUF.height = H;
+
+function drawWolfFur(ctx, gait, seed) {
+  const hx = gait.haunch[0], hy = gait.haunch[1];
+  const sx = gait.shoulder[0], sy = gait.shoulder[1];
+  const sc = gait.scale ?? 1;
+  const f = gait.facing ?? -1;
+  const R = rng(seed + 7);
+  const light = [], dark = [];
+  // Swept-back anatomical fur strokes along shoulder, ribcage, and back (never spiky vertical scribbles)
+  const rows = 5;
+  for (let r = 0; r < rows; r++) {
+    const v = r / (rows - 1);
+    const off = (v - 0.55) * 32 * sc;
+    for (let k = 0; k < 14; k++) {
+      const u = k / 13;
+      const bx = lerp(hx, sx, u) + (R() - 0.5) * 10 * sc;
+      const by = lerp(hy, sy, u) - 6 * sc + off;
+      const l = (6.0 + R() * 8.5) * sc;
+      const dir = -f;
+      const seg = [bx, by, bx + dir * l * 0.5, by + 1.2 * sc + (R() - 0.5) * 2.0 * sc, bx + dir * l, by + 2.4 * sc];
+      (r < 2 ? light : dark).push(seg);
+    }
+  }
+  strokeBatch(ctx, dark, '#1f252e', 1.6 * sc, 0.22, seed);
+  strokeBatch(ctx, light, '#7e8999', 1.4 * sc, 0.20, seed + 3);
+}
+
+function drawWolfRig(ctx, gait, spec, camX, alpha) {
+  const b = WOLF_BUF.getContext('2d');
+  b.setTransform(1, 0, 0, 1, 0, 0);
+  b.clearRect(0, 0, W, H);
+  b.save();
+  b.translate(-camX, 0);
+  Cinema.drawWolf(b, gait, { ...spec, alpha: 1 });
+  drawWolfFur(b, gait, spec.seed || 224);
+  b.restore();
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.filter = 'none';
+  ctx.drawImage(WOLF_BUF, 0, 0);
+  ctx.restore();
+}
+
+function lineViseme(id, t) {
+  const ln = AUDIO.lines.find((l) => l.id === id);
+  if (!ln) return null;
+  if (t < ln.start - 0.05 || t > ln.end + 0.08) return null;
+  return Cinema.visemeAt(AUDIO.tracks[ln.trackKey], t - ln.start);
+}
+
+// Altyazı
+function drawSubtitle(ctx, t) {
+  const active = AUDIO.lines.find((l) => t >= l.start - 0.05 && t <= l.end + 0.12);
+  if (!active) return;
+  const a = smoothstep(active.start - 0.05, active.start + 0.12, t) * (1 - smoothstep(active.end - 0.02, active.end + 0.12, t));
+  if (a <= 0.02) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.font = 'italic 500 21px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  const y = H - 46;
+  ctx.fillStyle = 'rgba(8,10,12,0.72)';
+  ctx.fillText(active.text, W * 0.5 + 1.5, y + 1.5);
+  ctx.fillStyle = '#f6ecd6';
+  ctx.fillText(active.text, W * 0.5, y);
+  ctx.restore();
+}
+
+// ================= KATMANLARIN KURULMASI (bir kez) =================
+// (kare determinizmi: hiçbir zamanlayıcı/zaman kaynağı kullanılmaz)
+const FOREST_LAYERS = buildForestLayers();
+const COTTAGE_LAYERS = buildCottageLayers();
+const P03_BG = makeBokehLayer(880, 1000, 0.30, {
+  seed: 1200, blur: 2.4, blobs: 150, trunks: 9,
+  groundTop: 'rgba(126,148,108,0.95)', groundMid: 'rgba(92,116,84,0.96)', groundBottom: 'rgba(52,72,52,0.99)',
+  trunkCol: 'rgba(44,58,46,0.62)',
+  leafCols: ['rgba(120,146,104,0.40)', 'rgba(160,178,120,0.30)', 'rgba(92,122,92,0.34)', 'rgba(206,214,158,0.24)'],
+  blobCols: ['rgba(255,242,196,0.28)', 'rgba(212,230,180,0.20)', 'rgba(150,180,130,0.16)', 'rgba(255,216,150,0.18)'],
+});
+const P04_BG = makeBokehLayer(560, 660, 0.25, {
+  seed: 1500, blur: 1.8, blobs: 170, trunks: 10,
+  groundTop: 'rgba(172,172,116,0.92)', groundMid: 'rgba(132,134,86,0.94)', groundBottom: 'rgba(86,84,58,0.96)',
+  trunkCol: 'rgba(74,66,48,0.50)',
+  leafCols: ['rgba(190,180,120,0.36)', 'rgba(214,196,130,0.28)', 'rgba(140,156,104,0.30)', 'rgba(236,214,150,0.24)'],
+  blobCols: ['rgba(255,240,184,0.30)', 'rgba(230,216,152,0.20)', 'rgba(162,178,120,0.16)', 'rgba(255,200,122,0.18)'],
+});
+// Yakın planlarda arka plan ağaç siluetleri de bir kez boyanır (bulanık)
+function makeSilhouetteLayer(camMin, camMax, p, opt) {
+  const L = makeLayer(camMin, camMax, p, 200);
+  const tmp = document.createElement('canvas');
+  tmp.width = L.cv.width; tmp.height = L.cv.height;
+  const tc = tmp.getContext('2d');
+  tc.translate(0, 70);
+  for (let i = 0; i < opt.count; i++) {
+    const wx = opt.start + i * opt.step;
+    paintPine(tc, wx - L.ox, opt.base + (i % 3) * 12, opt.h + (i % 4) * 64, opt.w + (i % 3) * 26, opt.seed + i * 17, opt.pal);
+  }
+  // sis perdesi (arkada yumuşaklık)
+  const g = tc.createLinearGradient(0, 300, 0, 560);
+  g.addColorStop(0, 'rgba(228,236,210,0)');
+  g.addColorStop(0.6, opt.mist);
+  g.addColorStop(1, 'rgba(228,236,210,0)');
+  tc.save();
+  tc.globalAlpha *= 0.85;
+  tc.fillStyle = g;
+  tc.fillRect(0, 290, L.cv.width, 280);
+  tc.restore();
+  // defocus: tüm katman bir kez bulanıklaştırılır
+  L.c.save();
+  L.c.filter = 'blur(' + (opt.blur || 5) + 'px)';
+  L.c.drawImage(tmp, 0, -70);
+  L.c.restore();
+  return L;
+}
+const P03_TREES = makeSilhouetteLayer(880, 1000, 0.42, {
+  count: 7, start: 1500, step: 130, base: 470, h: 320, w: 120, seed: 3100, mist: 'rgba(226,234,208,0.34)', blur: 2.2,
+  pal: { trunk: '#4d5a4e', deep: '#4c6350', mid: '#5e7761', lit: '#93a97e', rim: '#c6d3a6', needle: '#688065' },
+});
+const P04_TREES = makeSilhouetteLayer(560, 660, 0.40, {
+  count: 9, start: 860, step: 118, base: 470, h: 320, w: 118, seed: 3400, mist: 'rgba(232,224,190,0.12)', blur: 1.1,
+  pal: { trunk: '#3a3428', deep: '#2f4034', mid: '#456044', lit: '#7d9158', rim: '#bdc792', needle: '#4e6848' },
+});
+
+// bulanık ön plan eğreltileri ve bordo başlık kenarı: bir kez pişirilir
+function bakeOverlay(w, h, fn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  fn(x);
+  return c;
+}
+const P03_FERNS = bakeOverlay(W + 120, H, (x) => {
+  // bulanık ön plan yaprak kütlesi (kadraj çerçevesi)
+  x.save();
+  x.filter = 'blur(11px)';
+  const R = rng(3300);
+  for (let i = 0; i < 26; i++) {
+    const px = 20 + R() * 520;
+    const py = 330 + R() * 320;
+    x.globalAlpha = 0.55 + R() * 0.35;
+    Cinema.paint.mass(x, blobPts(px, py, 40 + R() * 60, 22 + R() * 26, 3301 + i * 7, 0.45, 14), i % 3 ? '#16301c' : '#203d22', {
+      seed: 3301 + i * 7, inkWidth: 0, hatchAlpha: 0,
+    });
+  }
+  x.globalAlpha = 1;
+  const segs = [];
+  for (let i = 0; i < 16; i++) {
+    const bx = 10 + i * 34 + R() * 20;
+    segs.push([bx, 660, bx + (R() - 0.5) * 40, 520, bx + (R() - 0.5) * 70, 380 + R() * 90]);
+  }
+  strokeBatch(x, segs, '#132a16', 16, 0.9, 3310);
+  x.restore();
+});
+const P03_HOOD = bakeOverlay(340, H, (x) => {
+  x.save();
+  x.filter = 'blur(10px)';
+  x.globalAlpha *= 0.96;
+  Cinema.paint.mass(x, [
+    [-90, 190], [170, 265], [235, 470], [190, 700], [-90, 700],
+  ], '#8a1820', { seed: 601, inkWidth: 0, lightDir: [0.5, -0.5] });
+  x.restore();
+});
+
+const BUILD_MS = 0;
+if (typeof console !== 'undefined') console.log('layers ready');
+
+// ================= ANA ÇİZİM =================
+window.__drawFrame = function (f) {
+  const t = f / FPS;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.filter = 'none';
+  ctx.clearRect(0, 0, W, H);
+
+  if (f < 82) {
+    // ============ P01 — Sabah Sisinde Patika (0.00s–3.42s) ============
+    const u = f / 81;
+    const girlWX = lerp(700, 1150, u);
+    const camX = lerp(210, 460, u);
+    const zoom = lerp(1.20, 1.32, easeIO(u));
+    const panX = lerp(0, -12, u);
+
+    drawSky(ctx, t, 0, false);
+    ctx.save();
+    ctx.translate(W / 2 + panX, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    FOREST_LAYERS.forEach((L, i) => {
+      if (i === 3) mistBand(ctx, 296, 424, 'rgba(230,238,214,0.15)', 0.9);
+      layerDraw(ctx, L, camX, 0);
+    });
+    sunShafts(ctx, t, 'rgba(255,238,176,0.17)', 1);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    const gGait = Cinema.gaitBiped({
+      worldX: girlWX, originX: 700, groundY: forestGroundY,
+      facing: 1, scale: 1.02, legLen: 84, moving: 1,
+    });
+    Cinema.drawHuman(ctx, gGait, { ...GIRL_BASE, t, smile: 0.32, gazeX: 0.35 });
+    ctx.restore();
+    drawMotes(ctx, t, 26, '#fff4cf', 0.42, 101);
+    ctx.restore();
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.32, scopeBar: 28, frame: f });
+
+  } else if (f < 125) {
+    // ============ P02 — Gölgelerden Kurt (3.42s–5.21s) ============
+    const u = (f - 82) / 42;
+    const camX = lerp(460, 520, u);
+    const zoom = lerp(1.28, 1.40, easeIO(u));
+    const panX = lerp(-12, 22, u);
+
+    const girlMove = 1 - smoothstep(0.52, 0.92, u);
+    const girlWX = lerp(1150, 1212, smoothstep(0, 0.94, u));
+    const wolfMove = 1 - smoothstep(0.58, 0.95, u);
+    const wolfWX = lerp(1580, 1462, smoothstep(0, 0.92, u));
+    const wolfAlpha = smoothstep(0.02, 0.26, u);
+
+    drawSky(ctx, t, 0, false);
+    ctx.save();
+    ctx.translate(W / 2 + panX, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    FOREST_LAYERS.forEach((L, i) => {
+      if (i === 3) mistBand(ctx, 296, 424, 'rgba(230,238,214,0.15)', 0.9);
+      layerDraw(ctx, L, camX, 0);
+    });
+    sunShafts(ctx, t, 'rgba(255,238,176,0.17)', 0.9);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    // Kütük kurdun ARKASINDA: gövdeyi ikiye bölmeden gölgeden çıkış okunur.
+    paintForegroundTrunk(ctx, 1588, forestGroundY(1588) + 4, 430, 62, 2400);
+    ctx.restore();
+    const wGait = Cinema.gaitQuadruped({
+      worldX: wolfWX, originX: 1580, groundY: forestGroundY,
+      facing: -1, scale: 1.16, moving: wolfMove,
+    });
+    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 232 }, camX, wolfAlpha);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    const gGait = Cinema.gaitBiped({
+      worldX: girlWX, originX: 1150, groundY: forestGroundY,
+      facing: 1, scale: 1.02, legLen: 84, moving: girlMove,
+    });
+    Cinema.drawHuman(ctx, gGait, { ...GIRL_BASE, t, smile: lerp(0.30, 0.06, u), browMood: lerp(0, 0.20, u), gazeX: 0.62 });
+    ctx.restore();
+    drawMotes(ctx, t, 22, '#fff4cf', 0.36, 102);
+    ctx.restore();
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.34, scopeBar: 28, frame: f });
+
+  } else if (f < 221) {
+    // ============ P03 — Kurnaz Fısıltı (5.21s–9.21s) ============
+    const u = (f - 125) / 95;
+    const camX = lerp(868, 852, u);
+    const zoom = lerp(1.02, 1.12, easeIO(u));
+    const panY = lerp(0, -6, u);
+
+    drawSky(ctx, t, 0, false);
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + panY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    ctx.save();
+    ctx.filter = 'blur(1.5px)';
+    FOREST_LAYERS.forEach((L, i) => {
+      if (i === 3) mistBand(ctx, 296, 424, 'rgba(230,238,214,0.12)', 0.9);
+      layerDraw(ctx, L, camX, 0);
+    });
+    ctx.restore();
+    sunShafts(ctx, t, 'rgba(255,238,176,0.15)', 0.8);
+    const vis = lineViseme('L1', t);
+    const wGait = Cinema.gaitQuadruped({
+      worldX: 1768, originX: 1768, groundY: wolfCloseGround,
+      facing: -1, scale: 2.92, moving: 0,
+    });
+    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, viseme: vis, seed: 231 }, camX, 1);
+    // bulanık ön plan eğreltileri (bake edilmiş)
+    ctx.drawImage(P03_FERNS, -60, 0);
+    // Ters plan: kız kadrajın sol kenarında, kurdun gövdesini örtmeden okunur.
+    ctx.save();
+    ctx.filter = 'blur(1.4px)';
+    ctx.globalAlpha *= 0.98;
+    const gClose = Cinema.gaitBiped({
+      worldX: 268, originX: 268, groundY: 538,
+      facing: 1, scale: 1.88, legLen: 84, moving: 0,
+    });
+    Cinema.drawHuman(ctx, gClose, {
+      ...GIRL_BASE, t, basket: true, smile: 0.08, browMood: 0.28, gazeX: 0.72,
+    });
+    ctx.restore();
+    drawMotes(ctx, t, 20, '#fff4cf', 0.34, 103);
+    ctx.restore();
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.38, scopeBar: 28, frame: f });
+
+  } else if (f < 293) {
+    // ============ P04 — Kararlı Yanıt (9.21s–12.21s) ============
+    const u = (f - 221) / 71;
+    const camX = lerp(560, 578, u);
+    const zoom = lerp(1.00, 1.05, easeIO(u));
+
+    drawSky(ctx, t, 0, false);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    ctx.save();
+    ctx.filter = 'blur(1.2px)';
+    FOREST_LAYERS.forEach((L, i) => {
+      if (i === 3) mistBand(ctx, 296, 424, 'rgba(230,238,214,0.10)', 0.9);
+      layerDraw(ctx, L, camX, 0);
+    });
+    ctx.restore();
+    sunShafts(ctx, t, 'rgba(255,238,176,0.15)', 0.85);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    const vis = lineViseme('L2', t);
+    const gGait = Cinema.gaitBiped({
+      worldX: 1095, originX: 1095, groundY: girlCloseGround,
+      facing: 1, scale: 2.08, legLen: 84, moving: 0,
+    });
+    Cinema.drawHuman(ctx, gGait, {
+      ...GIRL_BASE, t, basket: true, viseme: vis,
+      smile: 0.18, browMood: 0.24, gazeX: 0.55, gazeY: -0.02,
+      rimColor: '#ffd98a',
+    });
+    ctx.restore();
+    drawMotes(ctx, t, 20, '#ffeec8', 0.36, 104);
+    ctx.restore();
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.34, scopeBar: 28, frame: f });
+
+  } else if (f < 346) {
+    // ============ P05 — Kurdu Geride Bırakış (12.21s–14.42s) ============
+    const u = (f - 293) / 52;
+    const camX = lerp(545, 900, u);
+    const zoom = lerp(1.24, 1.14, u);
+    const girlWX = lerp(1230, 1760, u);
+    const wolfWX = 1120;
+    // altın saat: planın sonuna doğru gece yürüyüşü (akşam olunca) sıcaklaşır
+    const dusk = lerp(0.24, 1.0, easeIO(u));
+
+    drawSky(ctx, t, dusk, false);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    FOREST_LAYERS.forEach((L, i) => {
+      if (i === 3) mistBand(ctx, 296, 424, dusk > 0.6 ? 'rgba(236,206,164,0.20)' : 'rgba(230,238,214,0.15)', 0.9);
+      layerDraw(ctx, L, camX, 0);
+    });
+    sunShafts(ctx, t, dusk > 0.6 ? 'rgba(255,206,138,0.20)' : 'rgba(255,238,176,0.17)', 1);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    const wGait = Cinema.gaitQuadruped({
+      worldX: wolfWX, originX: wolfWX, groundY: forestGroundY,
+      facing: 1, scale: 1.04, moving: 0,
+    });
+    ctx.restore();
+    // Solid wolf stays behind in the forest as camera pans right — NO ghost fade!
+    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 233 }, camX, 1.0);
+    ctx.save();
+    ctx.translate(-camX, 0);
+    const gGait = Cinema.gaitBiped({
+      worldX: girlWX, originX: 1230, groundY: forestGroundY,
+      facing: 1, scale: 1.02, legLen: 84, moving: 1,
+    });
+    Cinema.drawHuman(ctx, gGait, { ...GIRL_BASE, t, smile: 0.20, browMood: 0.22, gazeX: 0.45, rimColor: '#ffd9a0' });
+    ctx.restore();
+    drawMotes(ctx, t, 22, '#ffdca6', 0.36, 105);
+    ctx.restore();
+    goldenWash(ctx, dusk);
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.34, scopeBar: 28, frame: f });
+
+  } else {
+    // ============ P06 — Taş Basamaklar ve Kavuşma (14.42s–18.00s) ============
+    const u = (f - 346) / (FRAMES - 1 - 346);
+    const camX = lerp(300, 520, easeIO(u));
+    const zoom = lerp(1.04, 1.20, easeIO(u));
+    const panY = lerp(0, 14, u);
+    const lantern = 0.9 + 0.1 * Math.sin(t * 4.4);
+
+    drawSky(ctx, t, 1, true);
+    ctx.save();
+    ctx.translate(W / 2, H / 2 + panY);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-W / 2, -H / 2);
+    COTTAGE_LAYERS.forEach((L, i) => {
+      if (i === 0) mistBand(ctx, 300, 500, 'rgba(214,178,150,0.22)', 0.85);
+      layerDraw(ctx, L, camX, 0);
+    });
+    // fener + pencere ışığı (yumuşak sıcak halo, duvarı yıkamaz)
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const lx = 1070 - camX, ly = 324;
+    const lg = ctx.createRadialGradient(lx, ly, 8, lx, ly, 260);
+    lg.addColorStop(0, 'rgba(255,216,138,' + (0.42 * lantern) + ')');
+    lg.addColorStop(0.4, 'rgba(255,168,78,' + (0.14 * lantern) + ')');
+    lg.addColorStop(1, 'rgba(255,150,60,0)');
+    ctx.fillStyle = lg;
+    ctx.fillRect(0, 0, W, H);
+    const wgx = 1332 - camX, wgy = 308;
+    const wg = ctx.createRadialGradient(wgx, wgy, 8, wgx, wgy, 180);
+    wg.addColorStop(0, 'rgba(255,204,116,' + (0.32 * lantern) + ')');
+    wg.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(-camX, 0);
+    // anneanne: sundurmada, kolları açık
+    const welcome = smoothstep(0.14, 0.52, u);
+    const grVis = lineViseme('L3', t);
+    const grGait = Cinema.gaitBiped({
+      worldX: 1140, originX: 1140, groundY: porchGround,
+      facing: -1, scale: 1.02, legLen: 82, moving: 0,
+    });
+    Cinema.drawHuman(ctx, grGait, {
+      ...GRANDMA_BASE, t, gesture: 'welcome', gestureAmt: welcome, viseme: grVis,
+      smile: 0.52, browMood: -0.12, gazeX: 0.6,
+    });
+    // kız: çayırdan taşlara, sonra sundurmaya (sakin, doğal yürüyüş temposu)
+    const stones = COTTAGE_STONES.map(([sx, sy]) => [sx, sy]);
+    let gGait;
+    if (u < 0.14) {
+      const w = lerp(430, 520, easeIO(u / 0.14));
+      gGait = Cinema.gaitBiped({
+        worldX: w, originX: 430, groundY: cottageGroundY,
+        facing: 1, scale: 0.96, legLen: 82, moving: 1,
+      });
+    } else if (u < 0.84) {
+      const prog = ((u - 0.14) / 0.70) * (COTTAGE_STONES.length - 1);
+      gGait = Cinema.gaitStones(stones, prog, { facing: 1, scale: 0.96, legLen: 82, clearance: 11 });
+    } else {
+      const w = lerp(982, 1104, easeIO((u - 0.84) / 0.16));
+      gGait = Cinema.gaitBiped({
+        worldX: w, originX: 982, groundY: cottageGroundY,
+        facing: 1, scale: 0.96, legLen: 82, moving: 1 - smoothstep(0.60, 1.0, (u - 0.84) / 0.16),
+      });
+    }
+    Cinema.drawHuman(ctx, gGait, {
+      ...GIRL_BASE, t, basket: true, rimColor: '#ffcf8c',
+      smile: 0.46, browMood: -0.10, gazeX: 0.5,
+    });
+    ctx.restore();
+    drawMotes(ctx, t, 26, '#ffd98a', 0.42, 106);
+    ctx.restore();
+    // alacakaranlık atmosferi: bütün kareye sıcak sis (siyahları yükseltir,
+    // gündüzün sıcak anahtar ışığını akşama taşır)
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    const hz = ctx.createLinearGradient(0, 0, W * 0.95, H);
+    hz.addColorStop(0, 'rgba(255,188,114,0.20)');
+    hz.addColorStop(0.5, 'rgba(238,152,98,0.12)');
+    hz.addColorStop(1, 'rgba(196,122,96,0.05)');
+    ctx.fillStyle = hz;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+    Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.34, scopeBar: 28, frame: f });
+  }
+
+  drawSubtitle(ctx, t);
+
+  // yumuşak şiirsel açılış/kapanış
+  const fade = Math.min(smoothstep(0, 0.35, t), 1 - smoothstep(17.58, 17.98, t));
+  if (fade < 0.999) {
+    ctx.save();
+    ctx.fillStyle = '#07090b';
+    ctx.globalAlpha = 1 - fade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+};
+
+
+// ================= PLAN (PREVIZ v2.1 sözleşmesi) =================
+window.PREVIZ = {
+  version: 2.1,
+  title: 'Kırmızı Başlıklı Kız · Orman Patikası',
+  source: 'Özgün edebî uyarlama (Grimm masalı) — 18 saniye, 432 kare, 24 fps, 1280x640.',
+  intent: 'Sabah sisindeki sakin patika yürüyüşünden sessiz gerilime, kızın kararlı reddine ve alacakaranlıkta fener ışığı altında şefkatli bir kavuşmaya uzanan el çizimi masal kısa filmi.',
+  axis: 'Kız soldan sağa yolculuk ekseninde; kurt sağdaki gölgeden çıkıp sola bakar, sonra geride kalır.',
+  style: 'Hand-painted gouache & dry-brush storybook cinema: pixel-locked colored ink, dört derinlik düzlemi + sis atmosferi, sıcak sabah ışık huzmeleri, kağıt grain ve vinyet.',
+  avoid: 'No static cameras, no sliding feet, no flat vector clipart, no floating wolf wireframe, no blue night jump in P06, no clipped lantern glow.',
+  width: W,
+  height: H,
+  fps: FPS,
+  frames: FRAMES,
+  dialogue: DIALOGUE_PLAN,
+  refs: [
+    { id: 'kiz', title: 'Kırmızı Başlıklı Kız', role: 'identity', prompt: 'Young fairytale girl, crimson hooded cloak with brass clasp, pleated dark-green skirt, cream apron, chestnut braid, laced boots, wicker basket with warm bread.' },
+    { id: 'kurt', title: 'Orman Kurdu', role: 'identity', prompt: 'Lean timber wolf, slate-blue ink-hatched coat, silver chest ruff, glowing amber eye, articulated curved speaking jaw.' },
+    { id: 'anneanne', title: 'Anneanne', role: 'identity', prompt: 'Warm grandmother, silver hair bun, burgundy knitted shawl, cream apron, gentle welcoming open arms.' },
+    { id: 'orman', title: 'Sabah Orman Patikası', role: 'setting', prompt: 'Misty four-plane morning pine and oak forest, warm golden sunbeams, curving dirt path, red poppies, mossy undergrowth, blurred foreground branches.' },
+    { id: 'kulube', title: 'Alacakaranlık Kulübesi', role: 'setting', prompt: 'Twilight timber cottage clearing, mossy stepping stones, glowing mullioned window, hanging amber lantern, indigo sky with low afterglow.' },
+  ],
+  shots: [
+    {
+      id: 'P01', start: 0, hero: 42, end: 82,
+      title: 'Sabah Sisinde Patika',
+      intent: 'Sıcak sabah ışığını ve masal dünyasının dört derinlik düzlemini kurmak.',
+      light: 'Üst-sol sıcak altın ana ışık, huzurlu sise bürünmüş arka plan, sıcak rim ışık.',
+      image: 'Wide painterly morning forest: four depth planes of misty pines and gnarled oaks, diagonal sunbeams, a curving dirt path lined with red poppies; Little Red walks right with her bread basket.',
+      motion: 'Yumuşak sağa takip + yavaş push-in; kızın ayakları patika eğrisine kilitli, elbise ve saç savruluyor.',
+      continuity: 'Soldan sağa ekseni ve sıcak adaçayı-altın palet kurar.',
+      camera: { scale: 'Wide', angle: 'Eye level', move: 'Track right + slow push-in', focus: 'Kız ve ıslak patika', lensMm: 35 },
+      refs: ['kiz', 'orman'],
+    },
+    {
+      id: 'P02', start: 82, hero: 108, end: 125,
+      title: 'Gölgelerden Kurt',
+      intent: 'Kurdun orman gölgesinden sessizce çıkıp gerilimi başlatması.',
+      light: 'Aynı sabah ana ışığı; sağdaki kütükte serin gölge, kızın başlığında sıcak rim.',
+      image: 'Same morning forest. The wolf eases out from behind a mossy oak trunk on the right while Little Red slows and plants both feet on the path.',
+      motion: 'Kameraya doğru yavaş dolly-in ve hafif sağa pan; kurt kütüğün ardından belirip durur, kız yumuşakça durur.',
+      continuity: 'P01 ile aynı ışık ve ekran yönleri (kız solda, kurt sağda).',
+      camera: { scale: 'Medium two-shot', angle: 'Eye level', move: 'Dolly-in + pan right to the mossy oak', focus: 'Gölgeden çıkan kurt', lensMm: 50 },
+      refs: ['kiz', 'kurt', 'orman'],
+    },
+    {
+      id: 'P03', start: 125, hero: 170, end: 221,
+      title: 'Kurnaz Fısıltı',
+      intent: 'Kurdun aldatıcı davetini yakın planda, dudak senkronlu fısıltıyla derinleştirmek.',
+      light: 'Aynı sıcak sabah güneşi; arka plan tamamen defocus, kehribar göz parıltısı.',
+      image: 'Close shot favouring the wolf on the right, facing left, speaking; defocused fern fronds in the foreground and Little Red readable at frame left (head, hood, basket), cropped at the edge rather than reduced to a tiny sticker.',
+      motion: 'Gerilim push-in; çene eklemi 50 Hz ses-kapılı vizemle hareket eder, kulak seğirir, göğüs nefes alır.',
+      continuity: 'P02 ile ters-plan (kurt sağa bakar) ve aynı ışık yönü.',
+      camera: { scale: 'Close-up', angle: 'Slight low angle', move: 'Slow dolly push-in on the muzzle', focus: 'Kurtun ağzı ve kehribar göz', lensMm: 75 },
+      refs: ['kurt', 'kiz', 'orman'],
+    },
+    {
+      id: 'P04', start: 221, hero: 256, end: 293,
+      title: 'Kararlı Yanıt',
+      intent: 'Kızın sakin ama sarsılmaz iradesini göstermek.',
+      light: 'Birebir eşleşen sıcak sabah ışığı; bordo başlıkta altın rim, arka plan sıcak bokeh.',
+      image: 'Reverse close-up of Little Red on the left facing right, calm steady gaze, warm sun catching her hood, braid and cheek.',
+      motion: 'Hafif drift + push-in; doğal göz kırpma, nefes ve repliğe oturan dudak hareketi.',
+      continuity: 'P03 ile ters-plan (kız sağa bakar), aynı ışık ve palet.',
+      camera: { scale: 'Reverse close-up', angle: 'Eye level', move: 'Gentle drift-left push-in', focus: 'Kızın yüzü ve bakışı', lensMm: 65 },
+      refs: ['kiz', 'orman'],
+    },
+    {
+      id: 'P05', start: 293, hero: 320, end: 346,
+      title: 'Kurdu Geride Bırakış',
+      intent: 'Kızın korkusuzca yoluna devam edip günün alacakaranlığa evrilişini göstermek.',
+      light: 'Altın saat: aynı ana ışık yönü, sıcak amber tonlar, arkadaki kurt gölgede kalıyor.',
+      image: 'Wide golden path: the wolf stands silently behind in the left shadows while Little Red strides right past him toward the glowing horizon.',
+      motion: 'Sağa takip + hafif pull-back; düzlemler farklı hızda kayar, kurt uzaklaşır ve saydamlaşır.',
+      continuity: 'Sabah paletini alacakaranlığa bağlar; ana ışık yönü değişmez.',
+      camera: { scale: 'Wide', angle: 'Eye level', move: 'Track right with a slight pull-back', focus: 'İlerleyen kız ve geride kalan kurt', lensMm: 40 },
+      refs: ['kiz', 'kurt', 'orman'],
+    },
+    {
+      id: 'P06', start: 346, hero: 395, end: 432,
+      title: 'Taş Basamaklar ve Kavuşma',
+      intent: 'Fener ışığında beş taş basamağa basarak anneannenin şefkatli karşılamasıyla duygusal kapanış.',
+      light: 'Alacakaranlık: sol üstte alçalan güneşin son ışığı ve sıcak fener; gökyüzü indigo, zemin altın-amber.',
+      image: 'Twilight cottage clearing: the girl steps from stone to stone up the mossy stepping stones toward the open doorway, where Grandma stands with open arms under the amber lantern.',
+      motion: 'Kapıya doğru crane + push-in; ayaklar taş merkezlerine kilitli, her taşta temas gölgesi; anneanne kollarını açıyor.',
+      continuity: 'Aynı ana ışık yönü (üst-sol) alacakaranlıkta fener ve gökyüzü parıltısına dönüşür; duygusal zirve ve yumuşak kapanış.',
+      camera: { scale: 'Medium wide', angle: 'Eye level', move: 'Crane up + push-in to the doorway', focus: 'Taş basamaklar ve açık kapı', lensMm: 45 },
+      refs: ['kiz', 'anneanne', 'kulube'],
+    },
+  ],
+};
+
+// ================= KİMLİK REFERANS PNG'LERİ =================
+window.__ref = function (id) {
+  const rc = document.createElement('canvas');
+  rc.width = 512; rc.height = 512;
+  const r = rc.getContext('2d');
+  const g = r.createLinearGradient(0, 0, 0, 512);
+  g.addColorStop(0, '#3a4a44');
+  g.addColorStop(1, '#1d2622');
+  r.fillStyle = g;
+  r.fillRect(0, 0, 512, 512);
+
+  if (id === 'kiz') {
+    const gg = Cinema.gaitBiped({ worldX: 256, originX: 256, groundY: 448, facing: 1, scale: 1.6, legLen: 84, moving: 0 });
+    Cinema.drawHuman(r, gg, { ...GIRL_BASE, t: 0.5, smile: 0.35 });
+  } else if (id === 'kurt') {
+    const w = Cinema.gaitQuadruped({ worldX: 268, originX: 268, groundY: 370, facing: -1, scale: 1.8, moving: 0 });
+    Cinema.drawWolf(r, w, { ...WOLF_BASE, t: 0.5 });
+  } else if (id === 'anneanne') {
+    const gr = Cinema.gaitBiped({ worldX: 256, originX: 256, groundY: 448, facing: -1, scale: 1.58, legLen: 82, moving: 0 });
+    Cinema.drawHuman(r, gr, { ...GRANDMA_BASE, t: 0.5, gesture: 'welcome', gestureAmt: 0.85, smile: 0.5 });
+  } else if (id === 'orman') {
+    r.save();
+    r.translate(0, -40);
+    r.scale(0.36, 0.72);
+    FOREST_LAYERS.forEach((L) => r.drawImage(L.cv, L.ox + 60, L.oy));
+    r.restore();
+  } else if (id === 'kulube') {
+    r.save();
+    r.translate(-380, -60);
+    r.scale(0.42, 0.84);
+    COTTAGE_LAYERS.forEach((L) => r.drawImage(L.cv, L.ox + 120, L.oy));
+    r.restore();
+  }
+  return rc.toDataURL('image/png');
+};
+
+window.__NDRAW = FRAMES;
+window.__fps = FPS;
+window.__DBG = { AUDIO, lineViseme, Cinema };
+window.__ready = true;
+window.__drawFrame(0);
+
+if(!location.search.includes('still')){
+  let frame = 0, playing = true, last = performance.now();
+  const go = document.getElementById('go'), re = document.getElementById('re'), rngEl = document.getElementById('time'), ctr = document.getElementById('counter');
+  const fmt = s => `0:${String(Math.floor(s)).padStart(2,'0')}`;
+  const upd = () => { window.__drawFrame(frame); rngEl.value = frame; ctr.textContent = `${fmt(frame/FPS)} / ${fmt(FRAMES/FPS)}`; go.textContent = playing ? '❚❚' : '▶'; };
+  const tick = now => {
+    if(playing){ const dt = (now - last)/1000; if(dt >= 1/FPS){ frame = (frame + Math.floor(dt*FPS)) % FRAMES; last = now; upd(); } }
+    requestAnimationFrame(tick);
+  };
+  go.onclick = () => { playing = !playing; last = performance.now(); upd(); };
+  re.onclick = () => { frame = 0; last = performance.now(); upd(); };
+  rngEl.oninput = () => { frame = +rngEl.value; playing = false; upd(); };
+  window.addEventListener('keydown', (ev) => {
+    if(ev.key === ' ' || ev.key === 'k'){ ev.preventDefault(); playing = !playing; last = performance.now(); upd(); }
+    if(ev.key === 'ArrowRight'){ ev.preventDefault(); playing = false; frame = Math.min(FRAMES-1, frame+1); upd(); }
+    if(ev.key === 'ArrowLeft'){ ev.preventDefault(); playing = false; frame = Math.max(0, frame-1); upd(); }
+    if(ev.key === 'Home'){ ev.preventDefault(); frame = 0; upd(); }
+  });
+  upd(); requestAnimationFrame(tick);
+}
+})();
+</script>
+</body>
+</html>

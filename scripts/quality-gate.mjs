@@ -11,12 +11,16 @@ import { pathToFileURL } from 'node:url'
 export const THRESHOLDS = {
   // calibrated at the default analysis size (320px long edge):
   // flat clipart / blank = 0, painterly v1 canvas2d = 35.7, 3d films = 38..50
-  textureScore: 20, // edge energy + 100*(ink density + stroke ridge density)
-  cameraMotion: 0.35, // mean abs blurred-luma delta between samples inside a shot
-  subjectShare: 0.5, // share of frames holding a large connected region
-  subjectHeight: 0.08, // region height as a share of frame height
+  textureScore: 46, // edge energy + 100*(ink density + stroke ridge density)
+  cameraMotion: 2.0, // mean abs blurred-luma delta between samples inside a shot
+  subjectShare: 0.76, // share of frames holding a large connected region
+  subjectHeight: 0.14, // region height as a share of frame height
   blankStd: 6.0, // luma stddev under this = blank / near-uniform frame
-  paletteDistance: 60, // max adjacent hero-frame RGB distance (0..441)
+  paletteDistance: 50, // max adjacent hero-frame RGB distance (0..441)
+  // Clipart detector: outlines inflate brush_texture, but interiors stay flat.
+  // v10 cartoon fills sit well above these floors; painterly form must clear them.
+  flatFillShare: 0.32, // max share of interior pixels with near-zero local luma std
+  interiorVariation: 5.8, // min mean local luma std of non-edge interior pixels
 }
 
 // static dimensions weigh 1, pixel dimensions weigh 2
@@ -25,6 +29,7 @@ const WEIGHTS = {
   rig_usage: 1,
   lip_sync: 1,
   brush_texture: 2,
+  tonal_form: 2,
   camera_motion: 2,
   subject_presence: 2,
   light_continuity: 2,
@@ -33,6 +38,7 @@ const ORDER = [
   'ground_contact',
   'rig_usage',
   'brush_texture',
+  'tonal_form',
   'camera_motion',
   'subject_presence',
   'light_continuity',
@@ -895,6 +901,46 @@ function textureStats(luma, w, h) {
   }
 }
 
+// Interior tonal form: clipart keeps large uniform fills even when outlines
+// raise the brush_texture score. Painterly frames keep local luma variation
+// inside those fills (form shading, fur, foliage, dirt).
+function tonalFormStats(luma, w, h) {
+  const y0 = Math.max(2, Math.floor(h * 0.08))
+  const y1 = Math.min(h - 2, Math.ceil(h * 0.92))
+  const edge = sobelMask(luma, w, h, 36)
+  let flat = 0
+  let n = 0
+  let interiorSum = 0
+  let interiorN = 0
+  for (let y = y0; y < y1; y++) {
+    for (let x = 2; x < w - 2; x++) {
+      let s = 0
+      let s2 = 0
+      let c = 0
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const v = luma[(y + dy) * w + (x + dx)]
+          s += v
+          s2 += v * v
+          c++
+        }
+      }
+      const mean = s / c
+      const std = Math.sqrt(Math.max(0, s2 / c - mean * mean))
+      n++
+      if (std < 2.8) flat++
+      if (!edge[y * w + x]) {
+        interiorSum += std
+        interiorN++
+      }
+    }
+  }
+  return {
+    flatShare: n ? flat / n : 1,
+    interiorVar: interiorN ? interiorSum / interiorN : 0,
+  }
+}
+
 function meanRgb(buf) {
   let r = 0
   let g = 0
@@ -979,7 +1025,7 @@ export async function analyse(target, options = {}) {
   let ah = 90
   let rate = 1
   if (!video) {
-    for (const id of ['brush_texture', 'camera_motion', 'subject_presence', 'light_continuity']) {
+    for (const id of ['brush_texture', 'tonal_form', 'camera_motion', 'subject_presence', 'light_continuity']) {
       add({
         id,
         status: 'FAIL',
@@ -1035,6 +1081,27 @@ export async function analyse(target, options = {}) {
           : 'flat vector surface: texture score ' + round(textureScore) + ' < ' + opts.thresholds.textureScore +
             ' (edge energy ' + round(energy) + ', ink density ' + Math.round(ink * 100) +
             '%, stroke ridges ' + Math.round(ridge * 100) + '%) - no brush/ink texture',
+    })
+
+    // 3b. interior tonal form (clipart fills / missing internal shading)
+    const forms = lumas.map((l) => tonalFormStats(l, aw, ah))
+    const flatShare = avg(forms.map((s) => s.flatShare))
+    const interiorVar = avg(forms.map((s) => s.interiorVar))
+    const formOk =
+      flatShare <= opts.thresholds.flatFillShare &&
+      interiorVar >= opts.thresholds.interiorVariation
+    add({
+      id: 'tonal_form',
+      status: formOk ? 'PASS' : 'FAIL',
+      value: round(interiorVar),
+      threshold: opts.thresholds.interiorVariation,
+      reason: formOk
+        ? 'interior tonal form present (variation ' + round(interiorVar) +
+          ', flat-fill share ' + Math.round(flatShare * 100) + '%)'
+        : 'clipart silhouettes / missing internal shading: interior variation ' +
+          round(interiorVar) + ' (need >= ' + opts.thresholds.interiorVariation +
+          '), flat-fill share ' + Math.round(flatShare * 100) + '% (max ' +
+          Math.round(opts.thresholds.flatFillShare * 100) + '%)',
     })
 
     // 4. camera motion

@@ -203,7 +203,7 @@
     },
     morning: {
       skyTop: '#3f6f95', skyMid: '#8fb6bd', skyHor: '#efe0b2', sun: '#fff6d8', sunX: 0.68, sunY: 0.52,
-      key: '#fff0c6', fill: '#93b0b8', fog: '#c9d3bd', haze: 0.30,
+      key: '#fff0c6', fill: '#93b0b8', fog: '#c9d3bd', haze: 0.08,
       far: '#7d8f92', mid: '#3a5540', near: '#1f3126', trunk: '#54381f',
       canopy: ['#1d3122', '#2e4830', '#4a6a44', '#d3cd8c'],
       grass: '#3f5530', grassLit: '#65784a', path: '#b58f61', warm: 0.62,
@@ -269,8 +269,8 @@
     const R = rng(seed);
     const deep = mixHex(tones[0], '#000000', 0.32);
     for (let i = 0; i < 6; i++) {
-      const pts = blob(x + (R() - 0.5) * rx * 0.95, y + (R() - 0.28) * ry * 0.78,
-        rx * (0.40 + R() * 0.28), ry * (0.38 + R() * 0.26), seed + i * 7, { amp: 0.22, n: 20 });
+      const pts = blob(x + (R() - 0.5) * rx * 0.85, y + (R() - 0.42) * ry * 0.92,
+        rx * (0.34 + R() * 0.26), ry * (0.42 + R() * 0.28), seed + i * 7, { amp: 0.28, n: 20 });
       Cinema.paint.mass(c, pts, i % 2 ? deep : tones[0], { seed: seed + i * 7, inkWidth: 0, hatchAlpha: 0.18, hatchGap: 7 });
     }
     for (let i = 0; i < 5; i++) {
@@ -339,19 +339,20 @@
       ridge.push([M.w + 60, M.h]);
       Cinema.paint.mass(c, ridge, look.far, { seed: 303, inkWidth: 0, hatchAlpha: 0.12 });
       // distant tree line, desaturated by aerial perspective
-      for (let x = -20; x < M.w + 60; x += 26 + R() * 18) {
-        const th = 9 + R() * 6;                         // metres
+      for (let x = -20; x < M.w + 60; x += 18 + R() * 34) {
+        const th = 8 + R() * 8;                         // metres
         const base = M.sy(0.4 + R() * 0.8);
-        c.fillStyle = mixHex(look.far, look.mid, 0.4);
-        c.fillRect(M.sx(x / 16) - 3, base - th * 16, 6, th * 16);
-        paintedCrown(c, M.sx(x / 16), base - th * 16, 26 + R() * 16, 18 + R() * 10,
-          [mixHex(look.far, look.mid, 0.55), mixHex(look.far, look.mid, 0.32), mixHex(look.far, look.skyHor, 0.4), null],
-          340 + x, mixHex(look.skyHor, '#ffffff', 0.32));
+        const tx = M.sx(x / 16);
+        Cinema.paint.pine(c, tx, base, th * 16, 28 + R() * 22, 340 + x, {
+          deep: mixHex(look.far, look.mid, 0.55), mid: mixHex(look.far, look.mid, 0.32),
+          lit: mixHex(look.far, look.skyHor, 0.4), needle: mixHex(look.far, look.mid, 0.4),
+          trunk: mixHex(look.far, look.mid, 0.4),
+        });
       }
       // mist band that separates the far layer from the mid layer
       const mg = c.createLinearGradient(0, M.sy(3.2), 0, M.sy(-1.4));
       mg.addColorStop(0, mixHex(look.fog, '#ffffff', 0.22) + '00');
-      mg.addColorStop(0.55, mixHex(look.fog, '#ffffff', 0.22) + '88');
+      mg.addColorStop(0.55, mixHex(look.fog, '#ffffff', 0.22) + '14');
       mg.addColorStop(1, mixHex(look.fog, '#ffffff', 0.22) + '00');
       c.fillStyle = mg; c.fillRect(0, M.sy(3.2), M.w, M.sy(-1.4) - M.sy(3.2));
     });
@@ -359,25 +360,29 @@
     const midSpec = LAYER_SPEC.mid;
     const mid = makeLayer(midSpec.depth, midSpec.lppm, midSpec.w, midSpec.h, midSpec.ax, midSpec.ay, (c, M) => {
       const R = rng(401);
-      for (let wx = -9; wx <= 9.5; wx += 0.85 + R() * 0.9) {
-        const th = 4.4 + R() * 2.6;                      // metres
+      for (let wx = -9; wx <= 9.5; wx += 0.55 + R() * 1.35) {
+        const th = 4.2 + R() * 3.1;                      // metres
         const base = M.sy(0);
-        const x = M.sx(wx), y = M.sy(th);
+        const x = M.sx(wx);
         const lean = (R() - 0.5) * 0.5;
-        const tw = 0.11 + R() * 0.08;                    // trunk half width in metres
-        Cinema.paint.mass(c, [
-          [x - tw * 40, base], [x - tw * 26 + lean, base - (base - y) * 0.55], [x - tw * 20 + lean, y],
-          [x + tw * 20 + lean, y], [x + tw * 28 + lean, base - (base - y) * 0.5], [x + tw * 42, base],
-        ], look.trunk, { seed: 410 + wx * 100, inkWidth: 1.2, rimColor: mixHex(look.key, look.trunk, 0.45), hatchAlpha: 0.26 });
-        // root flare so the trunk MEETS the ground
-        Cinema.paint.mass(c, [[M.sx(wx - 0.5), base + 5], [M.sx(wx - 0.22), base - 24], [M.sx(wx + 0.24), base - 22], [M.sx(wx + 0.54), base + 5]],
-          look.trunk, { seed: 430 + wx * 100, inkWidth: 0.8, hatchAlpha: 0.2 });
-        paintedCrown(c, x + lean * 26, y - 10, 74 + R() * 34, 50 + R() * 20, look.canopy, 450 + wx * 100, look.canopy[3]);
-        if (R() > 0.45) {
+        if (R() > 0.38) {
+          Cinema.paint.pine(c, x + lean * 26, base, th * 40, 82 + R() * 36, 450 + wx * 100, {
+            deep: look.canopy[0], mid: look.canopy[1], lit: look.canopy[2],
+            needle: look.canopy[1], trunk: look.trunk, rim: look.canopy[3],
+          });
+        } else {
+          const cy = base - th * 24;
+          Cinema.paint.mass(c, [
+            [M.sx(wx - 0.16), base + 6], [M.sx(wx - 0.08), (base + cy) * 0.5], [x - 5, cy + 6],
+            [x + 5, cy + 6], [M.sx(wx + 0.10), (base + cy) * 0.5], [M.sx(wx + 0.18), base + 6],
+          ], look.trunk, { seed: 430 + wx * 100, inkWidth: 0.7, hatchAlpha: 0.14, hatchGap: 5.4 });
+          Cinema.paint.canopy(c, x, cy, 58 + R() * 28, 38 + R() * 18, look.canopy, 450 + wx * 100);
+        }
+        if (R() > 0.55) {
           const bx = x + (R() > 0.5 ? 1 : -1) * (34 + R() * 26), by = M.sy(th * (0.52 + R() * 0.22));
           Cinema.paint.dryBrush(c, [[x, by + 24], [bx, by], [bx + 20, by - 16]], look.trunk, 7 + R() * 5,
             { seed: 470 + wx * 100, alpha: 0.55, bristles: 4 });
-          paintedCrown(c, bx + 16, by - 12, 40 + R() * 18, 26 + R() * 10, look.canopy, 490 + wx * 100, look.canopy[3]);
+          Cinema.paint.canopy(c, bx + 16, by, 36 + R() * 18, 24 + R() * 10, look.canopy, 490 + wx * 100);
         }
       }
     });
@@ -391,8 +396,8 @@
       const top = M.sy(0.45), base = M.sy(-0.78);
       const g = c.createLinearGradient(0, top, 0, base);
       g.addColorStop(0, look.grass + '00');
-      g.addColorStop(0.16, mixHex(look.grass, look.fog, 0.22) + 'cc');
-      g.addColorStop(0.42, mixHex(look.grass, look.fog, 0.05) + 'ee');
+      g.addColorStop(0.16, mixHex(look.grass, look.fog, 0.08) + 'cc');
+      g.addColorStop(0.42, mixHex(look.grass, look.fog, 0.02) + 'ee');
       g.addColorStop(0.78, look.grass + 'ff');
       g.addColorStop(1, mixHex(look.grass, '#000000', 0.3) + 'dd');
       c.fillStyle = g; c.fillRect(0, top, M.w, base - top);
@@ -426,16 +431,40 @@
         Cinema.paint.dryBrush(c, [[px, py], [px + (R() - 0.5) * 5, py - len * 0.6], [px + (R() - 0.5) * 9, py - len]],
           tone, 2 + (1 - depth) * 3 + R() * 2, { seed: 540 + i, alpha: 0.20 + R() * 0.26, bristles: 3, spread: 0.8 });
       }
-      for (let wx = -13; wx <= 13; wx += 0.9 + R() * 0.9) {
-        plant(c, M.sx(wx), M.sy(0.30 + (R() - 0.5) * 0.18), 5 + R() * 4, 1.0, 560 + wx * 40,
-          { stem: mixHex(look.grass, '#000000', 0.25), leaf: look.grassLit, flower: R() > 0.55 ? '#c9563f' : '#d8bd72', width: 0.8 });
+      for (let wx = -13; wx <= 13; wx += 0.7 + R() * 1.1) {
+        const px = M.sx(wx), py = M.sy(0.30 + (R() - 0.5) * 0.18);
+        const sway = (R() - 0.5) * 6;
+        Cinema.paint.dryBrush(c, [[px, py], [px + sway * 0.4, py - 11], [px + sway, py - 20]], mixHex(look.grass, '#000000', 0.25), 1.7, { seed: 560 + wx * 40, alpha: 0.72, bristles: 3 });
+        Cinema.paint.mass(c, blob(px + sway * 0.3 + 5, py - 10, 5.2, 2.2, 570 + wx * 20, { amp: 0.4, n: 10 }), mixHex(look.grassLit, '#2a4020', 0.2), {
+          seed: 570 + wx * 20, inkWidth: 0.4, hatchAlpha: 0.06,
+        });
+        const petal = R() > 0.5 ? '#b52a2c' : '#c9563f';
+        const hx = px + sway, hy = py - 20;
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.05 + R() * 0.4;
+          Cinema.paint.mass(c, blob(hx + Math.cos(a) * 3.4, hy + Math.sin(a) * 2.4, 3.4 + R(), 2.0 + R() * 0.8, 580 + wx * 20 + k, { amp: 0.42, n: 11 }), k === 2 ? '#d24a3c' : petal, {
+            seed: 580 + wx * 20 + k, inkWidth: 0.3, hatchAlpha: 0.08,
+          });
+        }
+        Cinema.paint.mass(c, blob(hx - 0.6, hy - 0.8, 1.6, 1.3, 590 + wx * 20, { amp: 0.3, n: 8 }), '#e0b24a', { seed: 590 + wx * 20, inkWidth: 0, hatchAlpha: 0 });
+      }
+      // Near trunks put the child inside the forest, not in front of a wallpaper.
+      for (let wx = -12; wx <= 12; wx += 2.4 + R() * 1.6) {
+        if (Math.abs(wx) < 1.4) continue;
+        const px = M.sx(wx), base = M.sy(0.02);
+        Cinema.paint.pine(c, px, base, 210 + R() * 70, 78 + R() * 28, 6100 + wx * 40, {
+          deep: look.canopy[0], mid: look.canopy[1], lit: look.canopy[2],
+          needle: look.canopy[1], trunk: look.trunk,
+        });
       }
       // stepping stones sit ON the ground line
       for (const s of STONES) {
         const sx = M.sx(s.x), sy = M.sy(s.top);
         const rw = s.radius * 48 * 1.25, rh = Math.max(4, (s.top - G.groundY) * 48 * 0.75 + 4);
-        Cinema.paint.mass(c, blob(sx, sy, rw, rh, 700 + s.x, { amp: 0.16, n: 18 }),
-          mixHex('#b9a488', look.fog, 0.18), { seed: 700 + s.x, inkWidth: 1.0, hatchAlpha: 0.18, rimColor: mixHex(look.key, '#ffffff', 0.3) });
+        Cinema.paint.stone(c, sx, sy, rw, rh, 700 + s.x, {
+          color: mixHex('#8d8476', look.fog, 0.12), lightDir: [-0.68, -0.72],
+          rimColor: mixHex(look.key, '#ffffff', 0.3), moss: true,
+        });
       }
     });
 
@@ -459,8 +488,10 @@
       const R = rng(730);
       const cx = M.sx(homeX), cy = M.sy(0);
       const HW = 1.55, WH = 1.95, RH = 2.95;           // half width, wall height, roof height
+      c.fillStyle = '#c4a882';
+      c.fillRect(cx - HW * u, cy - WH * u, HW * 2 * u, WH * u);
       Cinema.paint.mass(c, [[cx - HW * u, cy], [cx - (HW - 0.08) * u, cy - WH * u], [cx + (HW - 0.08) * u, cy - WH * u], [cx + HW * u, cy]],
-        '#b79e7d', { seed: 740, inkWidth: 1.8, hatchAlpha: 0.24 });
+        '#c4a882', { seed: 740, inkWidth: 1.4, hatchAlpha: 0.14 });
       const sCols = ['#9c8467', '#bda487', '#8d7458', '#ab9277'];
       for (let i = 0; i < 260; i++) {
         const bx = cx - (HW - 0.15) * u + R() * (HW * 2 - 0.3) * u, by = cy - (WH - 0.15) * u + R() * (WH - 0.2) * u;
@@ -627,13 +658,21 @@
     const total = Math.max(1, H - horizon);
     const g = ctx.createLinearGradient(0, horizon, 0, H);
     const at = (v) => clamp01(v / total);
-    g.addColorStop(0, mixHex(look.grass, look.fog, 0.78));
-    g.addColorStop(at(28), mixHex(look.grass, look.fog, 0.46));
-    g.addColorStop(at(90), mixHex(look.grass, look.fog, 0.18));
-    g.addColorStop(at((gl[1] - horizon) * 0.98), look.grass);
-    g.addColorStop(1, mixHex(look.grass, '#000000', 0.42));
+    g.addColorStop(0, mixHex(look.grass, look.fog, 0.10));
+    g.addColorStop(at(28), mixHex(look.grass, look.path, 0.08));
+    g.addColorStop(at(90), mixHex(look.grass, look.path, 0.16));
+    g.addColorStop(at((gl[1] - horizon) * 0.98), mixHex(look.grass, look.path, 0.22));
+    g.addColorStop(1, mixHex(look.path, look.grass, 0.28));
     ctx.fillStyle = g;
     ctx.fillRect(0, horizon, W, H - horizon);
+    // Foreground is painted earth and moss, never a gray band.
+    for (let i = 0; i < 80; i++) {
+      const y = gl[1] + 8 + R() * Math.max(20, H - gl[1] - 16);
+      const x = R() * W;
+      Cinema.paint.dryBrush(ctx, [[x, y], [x + 10, y - 4], [x + 22, y + 2]],
+        R() > 0.5 ? mixHex(look.path, '#3a2818', 0.25) : mixHex(look.grassLit, look.path, 0.3),
+        4 + R() * 7, { seed: 6180 + i, alpha: 0.22, bristles: 4 });
+    }
     // broken value patches so the field is never one flat colour
     for (let i = 0; i < 70; i++) {
       const u = R() * R();
@@ -713,7 +752,8 @@
     const preset = sh.worldPreset || WORLD.preset || 'forest_path';
     const look = lookFor(preset);
     const L = getWorld(preset);
-    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
+    const fairyBars = (sh.worldPreset || WORLD.preset) === 'forest_path' || (sh.worldPreset || WORLD.preset) === 'twilight_cottage';
+    const barH = fairyBars ? 28 : (M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28);
     const cam = makeCamera(sh, u, barH);
 
     // ---- actors composited into the stage layer (stage pixels) --------------
@@ -775,10 +815,10 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(L.sky, 0, 0, W, H);
-    drawWorldLayer(ctx, L.far, cam, 0.96, '0.6px');
-    drawWorldLayer(ctx, L.mid, cam, 1, '0.35px');
-    // the receding ground field sits behind the action plane
+    // Ground first: painting the field AFTER the trees washed the forest into a green fog.
     drawGroundField(ctx, cam, look);
+    drawWorldLayer(ctx, L.far, cam, 0.98, '0.35px');
+    drawWorldLayer(ctx, L.mid, cam, 1, '0.2px');
     drawWorldLayer(ctx, L.ground, cam);
     if (L.cottage) drawWorldLayer(ctx, L.cottage, cam);
     // actors live on the SAME ground plane as the backdrop ground line
@@ -857,7 +897,8 @@
   // diagnostics for the stage self-check (used by the render harness)
   window.__stageDiag = (t) => {
     const sh = shotAt(t);
-    const barH = M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28;
+    const fairyBars = (sh.worldPreset || WORLD.preset) === 'forest_path' || (sh.worldPreset || WORLD.preset) === 'twilight_cottage';
+    const barH = fairyBars ? 28 : (M.letterbox ? Math.round((H - W / M.letterbox) / 2) : 28);
     const cam = makeCamera(sh, 0, barH);
     const g0 = project(cam, [0, G.groundY, G.planeZ]);
     const out = { groundLineY: g0 ? Math.round(g0[1]) : null, groundPx: G.groundPx, zoom: G.zoom, actors: [] };

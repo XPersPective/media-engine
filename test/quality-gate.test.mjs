@@ -236,8 +236,39 @@ async function makeBadFixture() {
   return dir
 }
 
+async function makeClipartFixture() {
+  // Outlined flat fills: brush_texture can be fooled by the black contours,
+  // but interiors have no tonal form. The raised gate must reject this.
+  const dir = path.join(work, 'clipart')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'film.html'), GOOD_HTML)
+  const w = 64
+  const h = 36
+  const fps = 12
+  const frames = 18
+  const raw = Buffer.alloc(w * h * 3 * frames)
+  for (let f = 0; f < frames; f++) {
+    const shift = (f * 2) % 8
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = (f * w * h + y * w + x) * 3
+        const band = y < 12 ? [168, 196, 142] : y < 24 ? [62, 110, 58] : [186, 154, 104]
+        const outline =
+          y === 12 || y === 24 || x === 18 + shift || x === 42 + shift ||
+          (x > 22 + shift && x < 30 + shift && y > 14 && y < 28 && (x === 22 + shift || x === 29 + shift || y === 15 || y === 27))
+        raw[p] = outline ? 18 : band[0]
+        raw[p + 1] = outline ? 16 : band[1]
+        raw[p + 2] = outline ? 14 : band[2]
+      }
+    }
+  }
+  await encodeMp4(path.join(dir, 'film.mp4'), w, h, fps, raw)
+  return dir
+}
+
 const goodDir = await makeGoodFixture()
 const badDir = await makeBadFixture()
+const clipartDir = await makeClipartFixture()
 
 function byId(report) {
   return Object.fromEntries(report.dimensions.map((d) => [d.id, d]))
@@ -249,7 +280,7 @@ test('quality gate passes a ground-locked, painterly, moving-camera film', async
   const report = JSON.parse(res.out)
   assert.equal(report.verdict, 'PASS')
   assert.equal(report.score, 10)
-  assert.equal(report.dimensions.length, 7)
+  assert.equal(report.dimensions.length, 8)
   for (const d of report.dimensions) {
     assert.equal(d.status, 'PASS', d.id + ': ' + d.reason)
     assert.equal(typeof d.reason, 'string')
@@ -260,8 +291,19 @@ test('quality gate passes a ground-locked, painterly, moving-camera film', async
   assert.equal(dims.rig_usage.value > 0, true)
   assert.equal(dims.brush_texture.value > 0, true)
   assert.equal(dims.camera_motion.value > 0, true)
-  assert.equal(dims.subject_presence.value >= 0.5, true)
+  assert.equal(dims.subject_presence.value >= 0.76, true)
+  assert.equal(dims.tonal_form.status, 'PASS')
   assert.equal(dims.lip_sync.status, 'PASS')
+})
+
+test('quality gate rejects outlined clipart with uniform fills', async () => {
+  const res = await runGate([clipartDir, '--json'])
+  assert.equal(res.code, 1, res.out + res.err)
+  const report = JSON.parse(res.out)
+  assert.equal(report.verdict, 'FAIL')
+  const dims = byId(report)
+  assert.equal(dims.tonal_form.status, 'FAIL', dims.tonal_form.reason)
+  assert.match(dims.tonal_form.reason, /clipart|flat-fill|internal shading/i)
 })
 
 test('quality gate rejects a flat, sliding, static-camera film', async () => {
@@ -293,6 +335,7 @@ test('human report prints one line per dimension and a verdict', async () => {
     'ground_contact',
     'rig_usage',
     'brush_texture',
+    'tonal_form',
     'camera_motion',
     'subject_presence',
     'light_continuity',

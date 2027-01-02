@@ -16,6 +16,7 @@
 //        legs, swaying tail, breathing ribs, curved hinged speaking muzzle)
 //   4. Frame-Accurate 7-Viseme Lip-Sync (Cinema.visemeAt)
 //   5. Cohesive Multi-Plane Painterly World Builders & Virtual Camera
+//      including Cinema.paint.pine (drooping needle shelves with holes; never a filled cone)
 // ============================================================================
 (function (root) {
   const PI = Math.PI;
@@ -312,7 +313,7 @@
     for (let y = 0; y < 256; y++) {
       for (let x = 0; x < 256; x++) {
         const i = (y * 256 + x) * 4;
-        const g = (R() - 0.5) * 24 + Math.sin(x * 0.19 + y * 0.05) * 5;
+        const g = (R() - 0.5) * 64 + Math.sin(x * 0.11 + y * 0.07) * 12 + Math.sin(x * 0.035) * 9;
         d[i]     = clampN(d[i] + g, 0, 255);
         d[i + 1] = clampN(d[i + 1] + g * 0.96, 0, 255);
         d[i + 2] = clampN(d[i + 2] + g * 0.90, 0, 255);
@@ -320,6 +321,71 @@
     }
     ctx.putImageData(im, 0, 0);
     return c;
+  }
+
+  function paperTooth(x, y, seed) {
+    const n = Math.sin(x * 12.9898 + y * 78.233 + seed * 0.01713) * 43758.5453;
+    return n - Math.floor(n);
+  }
+
+  /**
+   * Lightweight gouache stroke: paint load dries toward the end and the edges,
+   * paper tooth breaks coverage. Inspired by nikuscs/painterly, reimplemented
+   * with Canvas 2D strokes so cached layers stay cheap.
+   */
+  function gouacheStroke(ctx, pts, color, width, opts = {}) {
+    if (!pts || pts.length < 2) return;
+    const {
+      seed = 7, load = 0.84, dryEnd = 0.38, alpha = 0.90, bristles = 4, spread = 0.42,
+    } = opts;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const chunks = 3;
+    for (let b = 0; b < bristles; b++) {
+      const frac = bristles > 1 ? (b / (bristles - 1) - 0.5) * 2 : 0;
+      for (let c = 0; c < chunks; c++) {
+        const t0 = c / chunks, t1 = (c + 1) / chunks;
+        const localLoad = load * (1 - dryEnd * ((t0 + t1) * 0.5)) * (1 - Math.abs(frac) * 0.28);
+        const i0 = Math.round(t0 * (pts.length - 1));
+        const i1 = Math.max(i0 + 1, Math.round(t1 * (pts.length - 1)));
+        const a = pts[i0], p = pts[Math.min(pts.length - 1, i1)];
+        if (paperTooth(a[0], a[1], seed + b * 13 + c) > localLoad + 0.18) continue;
+        const dx = p[0] - a[0], dy = p[1] - a[1], l = Math.hypot(dx, dy) || 1;
+        const ox = (-dy / l) * frac * width * spread;
+        const oy = (dx / l) * frac * width * spread;
+        ctx.globalAlpha = alpha * localLoad * (1 - Math.abs(frac) * 0.32);
+        ctx.lineWidth = Math.max(0.55, (width / bristles) * (0.62 + localLoad * 0.7));
+        ctx.beginPath();
+        ctx.moveTo(a[0] + ox, a[1] + oy);
+        for (let i = i0 + 1; i <= i1 && i < pts.length; i++) ctx.lineTo(pts[i][0] + ox, pts[i][1] + oy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function taperedContour(ctx, pts, color, width, seed, alpha) {
+    if (!pts || pts.length < 3) return;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha *= alpha;
+    const n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      const t = i / n;
+      const swell = 0.42 + 0.78 * Math.sin(t * PI);
+      const wobble = (paperTooth(a[0], a[1], seed) - 0.5) * width * 0.35;
+      ctx.lineWidth = Math.max(0.45, width * swell);
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0] + wobble * 0.15, b[1] - wobble * 0.12);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /**
@@ -336,7 +402,7 @@
       inkColor = null,
       inkWidth = 1.4,
       inkAlpha = 0.62,
-      hatchAlpha = 0.16,
+      hatchAlpha = 0.24,
       hatchGap = 7,
       hatchAngle = 1.15,
       corner = 0.85,
@@ -368,8 +434,8 @@
 
     ctx.save();
     if (typeof fillColor === 'string' && fillColor[0] === '#') {
-      const lit = colorMix(fillColor, '#fff6df', 0.18);
-      const shd = shadeColor || colorMix(fillColor, '#1f1a24', 0.36);
+      const lit = colorMix(fillColor, '#fff6df', 0.26);
+      const shd = shadeColor || colorMix(fillColor, '#1f1a24', 0.44);
       const g = ctx.createLinearGradient(
         cx + lightDir[0] * rw * 0.58, cy + lightDir[1] * rh * 0.58,
         cx - lightDir[0] * rw * 0.58, cy - lightDir[1] * rh * 0.58
@@ -383,11 +449,58 @@
     }
     ctx.fill(p2d);
 
+    // Interior form shading: clipart stays one flat fill; painterly masses keep
+    // lit/shade value shifts so the quality gate's tonal_form metric can pass.
+    if (typeof fillColor === 'string' && fillColor[0] === '#') {
+      ctx.save();
+      ctx.clip(p2d);
+      const shade = shadeColor || colorMix(fillColor, '#1a1520', 0.52);
+      const light = colorMix(fillColor, '#fff4d8', 0.40);
+      const form = ctx.createLinearGradient(
+        cx + lightDir[0] * rw * 0.62, cy + lightDir[1] * rh * 0.62,
+        cx - lightDir[0] * rw * 0.62, cy - lightDir[1] * rh * 0.62,
+      );
+      form.addColorStop(0, light);
+      form.addColorStop(0.48, fillColor);
+      form.addColorStop(1, shade);
+      ctx.globalAlpha *= 0.48;
+      ctx.fillStyle = form;
+      ctx.fillRect(minX, minY, rw, rh);
+      // Buttery feathered gouache washes clipped to the shape (no hard camouflage ovals, no diagonal scratches).
+      const Rm = typeof root.rng === 'function' ? root.rng(seed + 91) : Math.random;
+      const washes = Math.min(24, Math.max(5, Math.round((rw * rh) / 1400)));
+      for (let i = 0; i < washes; i++) {
+        const mx = minX + Rm() * rw;
+        const my = minY + Rm() * rh;
+        const rad = Math.max(8, Math.min(rw, rh) * (0.20 + Rm() * 0.28));
+        const wg = ctx.createRadialGradient(mx, my, 0, mx, my, rad);
+        const col = Rm() > 0.48 ? shade : light;
+        wg.addColorStop(0, col);
+        wg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.save();
+        ctx.fillStyle = wg;
+        ctx.globalAlpha = 0.16 + Rm() * 0.14;
+        ctx.beginPath();
+        ctx.arc(mx, my, rad, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      const toothN = Math.min(95, Math.max(12, Math.round((rw * rh) / 190)));
+      for (let i = 0; i < toothN; i++) {
+        const tx = minX + Rm() * rw, ty = minY + Rm() * rh;
+        if (paperTooth(tx, ty, seed + 3) < 0.50) continue;
+        ctx.globalAlpha = 0.08 + Rm() * 0.10;
+        ctx.fillStyle = Rm() > 0.5 ? shade : light;
+        ctx.fillRect(tx, ty, 1.3 + Rm() * 1.8, 1.1 + Rm() * 1.5);
+      }
+      ctx.restore();
+    }
+
     if (hatchAlpha > 0 && typeof root.hatch === 'function') {
       const hc = shadeColor || (typeof fillColor === 'string' && fillColor[0] === '#' ? colorMix(fillColor, '#1a1520', 0.58) : '#2a201c');
       root.hatch(ctx, p2d, [minX, minY, rw, rh], {
-        angle: hatchAngle, gap: hatchGap * sizeScale, len: Math.min(18, Math.max(7, rw * 0.18)),
-        color: hc, alpha: hatchAlpha, width: 1.0, seed: seed + 17,
+        angle: hatchAngle, gap: hatchGap * sizeScale * 1.25, len: Math.min(14, Math.max(5, rw * 0.14)),
+        color: hc, alpha: hatchAlpha * 0.55, width: 0.85, seed: seed + 17,
       });
     }
 
@@ -395,28 +508,18 @@
       ctx.save();
       ctx.clip(p2d);
       ctx.strokeStyle = rimColor;
-      ctx.lineWidth = Math.max(1.8, inkWidth * 1.9);
+      ctx.lineWidth = Math.max(1.2, inkWidth * 1.2);
       // MULTIPLY, never assign: an absolute alpha here erased the caller's
       // fade (a creature fading out became an unfilled wireframe).
-      ctx.globalAlpha *= 0.44;
-      ctx.translate(lightDir[0] * 1.6, lightDir[1] * 1.6);
+      ctx.globalAlpha *= 0.24;
+      ctx.translate(lightDir[0] * 1.4, lightDir[1] * 1.4);
       ctx.stroke(p2d);
       ctx.restore();
     }
 
     if (inkWidth > 0) {
       const ic = inkColor || (typeof fillColor === 'string' && fillColor[0] === '#' ? colorMix(fillColor, '#1c1518', 0.62) : '#2b201b');
-      ctx.strokeStyle = ic;
-      ctx.globalAlpha *= inkAlpha;
-      ctx.lineWidth = inkWidth * sizeScale;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      if (typeof root.wob === 'function' && wobAmp > 0) {
-        // smooth: false guarantees wob traces the EXACT same curve as p2d!
-        root.wob(ctx, smooth, wobAmp * sizeScale, seed, true, { smooth: false, pressure: 0.42 });
-      } else {
-        ctx.stroke(p2d);
-      }
+      taperedContour(ctx, smooth, ic, inkWidth * sizeScale, seed, inkAlpha);
     }
     ctx.restore();
   }
@@ -455,23 +558,31 @@
     const len = Math.hypot(dx, dy) || 1;
     const ux = dx / len, uy = dy / len;
     const nx = -uy, ny = ux;
-    const mx = (a[0] + b[0]) * 0.5, my = (a[1] + b[1]) * 0.5;
-    const rm = (r0 + r1) * 0.54;
-    const pts = [
-      [a[0] - ux * r0 * 0.42, a[1] - uy * r0 * 0.42],
-      [a[0] - ux * r0 * 0.22 + nx * r0 * 0.86, a[1] - uy * r0 * 0.22 + ny * r0 * 0.86],
-      [a[0] + nx * r0, a[1] + ny * r0],
-      [mx + nx * rm, my + ny * rm],
-      [b[0] + nx * r1, b[1] + ny * r1],
-      [b[0] + ux * r1 * 0.42 + nx * r1 * 0.72, b[1] + uy * r1 * 0.42 + ny * r1 * 0.72],
-      [b[0] + ux * r1 * 0.62, b[1] + uy * r1 * 0.62],
-      [b[0] + ux * r1 * 0.42 - nx * r1 * 0.72, b[1] + uy * r1 * 0.42 - ny * r1 * 0.72],
-      [b[0] - nx * r1, b[1] - ny * r1],
-      [mx - nx * rm, my - ny * rm],
-      [a[0] - nx * r0, a[1] - ny * r0],
-      [a[0] - ux * r0 * 0.22 - nx * r0 * 0.86, a[1] - uy * r0 * 0.22 - ny * r0 * 0.86],
-    ];
-    paintMass(ctx, pts, fillColor, { inkWidth: 1.15, hatchAlpha: 0.14, wobAmp: 0.30, corner: 1.4, ...opts });
+    const lightDir = opts.lightDir || [-0.7, -0.7];
+    const pts = [];
+    const steps = 8;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const belly = Math.sin(t * PI) * (r0 - r1) * 0.18;
+      const r = mixN(r0, r1, t) + belly;
+      pts.push([a[0] + dx * t + nx * r, a[1] + dy * t + ny * r]);
+    }
+    pts.push([b[0] + ux * r1 * 0.42, b[1] + uy * r1 * 0.42]);
+    for (let i = steps; i >= 0; i--) {
+      const t = i / steps;
+      const belly = Math.sin(t * PI) * (r0 - r1) * 0.18;
+      const r = mixN(r0, r1, t) + belly;
+      pts.push([a[0] + dx * t - nx * r, a[1] + dy * t - ny * r]);
+    }
+    pts.push([a[0] - ux * r0 * 0.22, a[1] - uy * r0 * 0.22]);
+    paintMass(ctx, pts, fillColor, { inkWidth: 0.85, hatchAlpha: 0.10, wobAmp: 0.22, corner: 1.6, ...opts });
+    const shade = typeof fillColor === 'string' && fillColor[0] === '#'
+      ? colorMix(fillColor, '#1a1210', 0.38) : '#2a201c';
+    gouacheStroke(ctx, [
+      [a[0] - nx * r0 * 0.42 - lightDir[0] * r0 * 0.2, a[1] - ny * r0 * 0.42 - lightDir[1] * r0 * 0.2],
+      [a[0] + dx * 0.5 - nx * mixN(r0, r1, 0.5) * 0.38, a[1] + dy * 0.5 - ny * mixN(r0, r1, 0.5) * 0.38],
+      [b[0] - nx * r1 * 0.28, b[1] - ny * r1 * 0.28],
+    ], shade, Math.max(1.4, r0 * 0.55), { seed: (opts.seed || 3) + 4, load: 0.58, dryEnd: 0.4, alpha: 0.34, bristles: 3 });
   }
 
   /**
@@ -520,50 +631,306 @@
     ctx.rotate(foot.angle || 0);
     const s = scale, f = facing;
     const bootPts = [
-      [-6 * f * s, -12 * s], [5 * f * s, -12 * s], [8 * f * s, -6 * s],
-      [17 * f * s, -4.5 * s], [18 * f * s, -0.5 * s], [9 * f * s, 0.2 * s],
-      [-7 * f * s, 0.2 * s], [-8 * f * s, -4 * s],
+      [-7.2 * f * s, -13.5 * s], [4.2 * f * s, -13.2 * s], [7.4 * f * s, -8.4 * s],
+      [12.5 * f * s, -6.2 * s], [18.4 * f * s, -4.2 * s], [19.2 * f * s, -1.1 * s],
+      [16.8 * f * s, 0.6 * s], [8.2 * f * s, 1.1 * s], [-6.4 * f * s, 0.8 * s],
+      [-9.2 * f * s, -2.4 * s], [-8.6 * f * s, -8.8 * s],
     ];
-    paintMass(ctx, bootPts, color, { seed, inkWidth: 1.3, hatchAlpha: 0.12, rimColor: '#c9a684', wobAmp: 0.3 });
-    ctx.strokeStyle = '#24150e';
-    ctx.lineWidth = 1.8 * s;
-    ctx.beginPath(); ctx.moveTo(-7 * f * s, 0); ctx.lineTo(17 * f * s, 0); ctx.stroke();
+    paintMass(ctx, bootPts, color, {
+      seed, inkWidth: 1.25, hatchAlpha: 0.16, hatchGap: 4.2, rimColor: '#d4b08a', wobAmp: 0.28,
+      shadeColor: colorMix(color, '#1a100c', 0.42),
+    });
+    paintMass(ctx, [
+      [-8.4 * f * s, -1.4 * s], [18.2 * f * s, -0.6 * s], [17.4 * f * s, 1.6 * s], [-7.6 * f * s, 1.8 * s],
+    ], colorMix(color, '#120c09', 0.38), { seed: seed + 2, inkWidth: 0.8, hatchAlpha: 0.08 });
+    ctx.strokeStyle = colorMix(color, '#f0d2a8', 0.28);
+    ctx.lineWidth = 1.15 * s;
+    ctx.globalAlpha *= 0.55;
+    ctx.beginPath();
+    ctx.moveTo(-4.5 * f * s, -10.5 * s);
+    ctx.quadraticCurveTo(2 * f * s, -8.2 * s, 8.5 * f * s, -6.4 * s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function paintHand(ctx, wrist, angle, facing, scale, skin, seed = 44) {
+    const f = facing, s = scale;
+    ctx.save();
+    ctx.translate(wrist[0], wrist[1]);
+    ctx.rotate(angle);
+    paintMass(ctx, [
+      [-1.4 * f * s, -3.6 * s], [4.6 * f * s, -4.0 * s], [8.0 * f * s, -1.4 * s],
+      [7.4 * f * s, 2.4 * s], [3.2 * f * s, 4.0 * s], [-2.6 * f * s, 3.0 * s], [-3.8 * f * s, 0.1 * s],
+    ], skin, { seed, inkWidth: 0.75, hatchAlpha: 0.08, rimColor: '#fff1d4', shadeColor: colorMix(skin, '#7a4034', 0.32) });
+    paintLimb(ctx, [2.2 * f * s, 1.2 * s], [5.6 * f * s, 5.4 * s], 1.5 * s, 1.0 * s, colorMix(skin, '#c48470', 0.12), { seed: seed + 1, inkWidth: 0.45 });
+    paintLimb(ctx, [4.0 * f * s, 0.6 * s], [7.4 * f * s, 4.2 * s], 1.4 * s, 0.9 * s, skin, { seed: seed + 2, inkWidth: 0.45 });
+    paintLimb(ctx, [0.4 * f * s, 1.6 * s], [2.2 * f * s, 5.8 * s], 1.3 * s, 0.85 * s, colorMix(skin, '#7a4034', 0.10), { seed: seed + 3, inkWidth: 0.4 });
     ctx.restore();
   }
 
   function paintCanopy(ctx, cx, cy, rx, ry, palette, seed = 10) {
     const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
     const [deep, mid, lit, rim] = palette;
-    const blobFn = typeof root.blob === 'function'
-      ? root.blob
-      : (x, y, a, b) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i / 16 * TAU) * a, y + Math.sin(i / 16 * TAU) * b]);
-
-    for (let i = 0; i < 4; i++) {
-      const ox = (R() - 0.5) * rx * 0.9, oy = (R() - 0.3) * ry * 0.65;
-      const pts = blobFn(cx + ox, cy + oy + ry * 0.15, rx * (0.45 + R() * 0.25), ry * (0.45 + R() * 0.22), seed + i * 7, { amp: 0.18, n: 20 });
-      paintMass(ctx, pts, deep, { seed: seed + i * 7, inkWidth: 0, hatchAlpha: 0.12, hatchGap: 9 });
-    }
-    for (let i = 0; i < 5; i++) {
-      const ox = (R() - 0.5) * rx * 1.1, oy = (R() - 0.55) * ry * 0.7;
-      const pts = blobFn(cx + ox, cy + oy, rx * (0.34 + R() * 0.24), ry * (0.34 + R() * 0.22), seed + 40 + i * 9, { amp: 0.20, n: 18 });
-      paintMass(ctx, pts, mid, { seed: seed + 40 + i * 9, inkWidth: 0.8, inkAlpha: 0.28, hatchAlpha: 0.10, wobAmp: 0.3 });
-    }
-    for (let i = 0; i < 4; i++) {
-      const ox = -rx * 0.18 + (R() - 0.5) * rx * 0.75;
-      const oy = -ry * 0.28 + (R() - 0.5) * ry * 0.45;
-      const pts = blobFn(cx + ox, cy + oy, rx * (0.22 + R() * 0.16), ry * (0.20 + R() * 0.14), seed + 90 + i * 11, { amp: 0.22, n: 14 });
-      ctx.save(); ctx.globalAlpha *= 0.72;
-      paintMass(ctx, pts, lit, { seed: seed + 90 + i * 11, inkWidth: 0, hatchAlpha: 0 });
-      ctx.restore();
+    const trunkX = cx + (R() - 0.5) * rx * 0.10;
+    const trunkY = cy + ry * 0.78;
+    const limbs = 8;
+    for (let i = 0; i < limbs; i++) {
+      const a = -PI * 0.98 + (i / (limbs - 1)) * PI * 0.96 + (R() - 0.5) * 0.18;
+      const len = rx * (0.42 + R() * 0.48);
+      const mx = trunkX + Math.cos(a) * len * 0.50 + (R() - 0.5) * rx * 0.08;
+      const my = trunkY + Math.sin(a) * len * 0.48 * (ry / Math.max(10, rx));
+      const ex = trunkX + Math.cos(a) * len;
+      const ey = trunkY + Math.sin(a) * len * (ry / Math.max(10, rx)) * 0.96;
+      gouacheStroke(ctx, [[trunkX, trunkY], [mx, my], [ex, ey]], colorMix(deep, '#3a281c', 0.48), 2.6 + R() * 2.2, {
+        seed: seed + 8 + i, load: 0.78, dryEnd: 0.32, alpha: 0.78, bristles: 3,
+      });
+      const clumps = 3 + (R() > 0.45 ? 1 : 0);
+      for (let k = 0; k < clumps; k++) {
+        if (R() < 0.16) continue;
+        const u = 0.34 + k * 0.20 + R() * 0.08;
+        const lx = trunkX + (ex - trunkX) * u + (R() - 0.5) * rx * 0.14;
+        const ly = trunkY + (ey - trunkY) * u + (R() - 0.5) * ry * 0.12;
+        const dabs = 7 + Math.round(R() * 6);
+        for (let s = 0; s < dabs; s++) {
+          const ang = R() * TAU;
+          const d = Math.sqrt(R());
+          const sx = lx + Math.cos(ang) * rx * 0.09 * d;
+          const sy = ly + Math.sin(ang) * ry * 0.08 * d;
+          const sun = ((sx - cx) / rx) * -0.68 + ((cy - sy) / ry) * 0.72;
+          const col = sun > 0.22 ? (lit || mid) : sun > -0.08 ? mid : deep;
+          const llen = 3.4 + R() * 5.2;
+          gouacheStroke(ctx, [
+            [sx, sy],
+            [sx + Math.cos(ang) * llen * 0.5, sy + Math.sin(ang) * llen * 0.35 + 1.4],
+            [sx + Math.cos(ang + 0.4) * llen, sy + Math.sin(ang) * llen * 0.55 + 2.2],
+          ], col, 2.1 + R() * 1.8, { seed: seed + 40 + i * 17 + k * 5 + s, load: 0.70 + R() * 0.22, dryEnd: 0.40, alpha: 0.72, bristles: 3 });
+        }
+      }
     }
     if (rim) {
-      ctx.save(); ctx.fillStyle = rim;
+      ctx.save();
       for (let i = 0; i < 14; i++) {
-        const lx = cx - rx * 0.35 + R() * rx * 0.85;
-        const ly = cy - ry * 0.52 + R() * ry * 0.52;
-        ctx.globalAlpha *= 0.26 + R() * 0.34;
-        ctx.beginPath(); ctx.ellipse(lx, ly, 3 + R() * 6, 2 + R() * 3.5, R() * PI, 0, TAU); ctx.fill();
+        const lx = cx - rx * 0.38 + R() * rx * 0.70;
+        const ly = cy - ry * 0.52 + R() * ry * 0.36;
+        gouacheStroke(ctx, [[lx, ly], [lx + 4 + R() * 5, ly - 2], [lx + 7, ly + 1]], rim, 2.0, {
+          seed: seed + 200 + i, load: 0.55, dryEnd: 0.5, alpha: 0.34, bristles: 2,
+        });
       }
+      ctx.restore();
+    }
+  }
+
+  function paintNeedleCard(ctx, x, y, cw, ch, ang, pal, seed) {
+    const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
+    const deep = pal.deep || '#233a2d';
+    const mid = pal.mid || '#35543c';
+    const lit = pal.lit || '#71925c';
+    const needle = pal.needle || '#446646';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    // Volumetric foliage tuft: irregular scalloped gouache cluster with shadow belly & lit crest
+    const lobes = 7 + Math.round(R() * 3);
+    ctx.beginPath();
+    for (let i = 0; i <= lobes * 2; i++) {
+      const a = (i / (lobes * 2)) * TAU;
+      const bump = i % 2 === 0 ? 1.0 + (R() - 0.35) * 0.28 : 0.72 + R() * 0.16;
+      const px = Math.cos(a) * cw * 0.56 * bump;
+      const py = Math.sin(a) * ch * 0.52 * bump;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    const g = ctx.createLinearGradient(-cw * 0.3, -ch * 0.5, cw * 0.3, ch * 0.55);
+    g.addColorStop(0, lit);
+    g.addColorStop(0.45, mid);
+    g.addColorStop(1, deep);
+    ctx.fillStyle = g;
+    ctx.fill();
+    // Soft feathered needle dabs radiating along the outer silhouette
+    const n = 9 + Math.round(R() * 5);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < n; i++) {
+      const a = -PI * 0.15 + (i / n) * PI * 1.3 + (R() - 0.5) * 0.35;
+      const rad = 0.22 + R() * 0.32;
+      const sx = Math.cos(a) * cw * rad;
+      const sy = Math.sin(a) * ch * rad;
+      const len = ch * (0.28 + R() * 0.32);
+      ctx.strokeStyle = Math.sin(a) < 0 ? (R() > 0.45 ? lit : needle) : (R() > 0.5 ? mid : deep);
+      ctx.globalAlpha = 0.65 + R() * 0.3;
+      ctx.lineWidth = 1.6 + R() * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + Math.cos(a) * len * 0.9, sy + Math.sin(a) * len + 2.0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function paintNeedleFan(ctx, x0, y0, x1, y1, spread, seed, pal, opts = {}) {
+    const dx = x1 - x0, dy = y1 - y0;
+    const ang = Math.atan2(dy, dx);
+    paintNeedleCard(ctx, (x0 + x1) * 0.5, (y0 + y1) * 0.5, Math.hypot(dx, dy) * 0.95, spread * 1.2, ang * 0.15, pal, seed);
+  }
+
+  /**
+   * Painterly conifer built from layered asymmetric gouache bough clusters
+   * over a tapering trunk that disappears inside the upper crown.
+   */
+  function paintPine(ctx, x, baseY, h, w, seed = 10, pal = {}) {
+    const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
+    const deep = pal.deep || '#22382c';
+    const mid = pal.mid || '#34513a';
+    const lit = pal.lit || '#72905a';
+    const needle = pal.needle || '#446646';
+    const trunkCol = pal.trunk || '#463327';
+    const lightDir = pal.lightDir || [-0.68, -0.72];
+    const clusterPal = { deep, mid, lit, needle };
+    const tw = Math.max(2.6, w * 0.056);
+    const lean = (R() - 0.5) * w * 0.08;
+    const distant = h < 78;
+
+    // Tapered trunk (fades behind crown foliage; never a flat-topped bare pole)
+    paintMass(ctx, [
+      [x - tw * 1.7, baseY + 6], [x - tw * 0.95 + lean * 0.2, baseY - h * 0.26],
+      [x - tw * 0.48 + lean * 0.65, baseY - h * 0.62], [x - tw * 0.14 + lean, baseY - h * 0.94],
+      [x + tw * 0.14 + lean, baseY - h * 0.94], [x + tw * 0.50 + lean * 0.65, baseY - h * 0.60],
+      [x + tw * 1.0 + lean * 0.2, baseY - h * 0.24], [x + tw * 1.75, baseY + 6],
+    ], trunkCol, { seed: seed + 1, lightDir, inkWidth: distant ? 0.45 : 0.85, inkAlpha: 0.40, hatchAlpha: 0.10, hatchGap: 5.0, wobAmp: 0.30 });
+
+    const tiers = distant ? 5 : 8;
+    for (let i = 0; i < tiers; i++) {
+      const t = i / Math.max(1, tiers - 1);
+      const trunkX = x + lean * (0.2 + t * 0.78);
+      const by = baseY - h * (0.19 + t * 0.73);
+      const reach = w * (0.56 - t * 0.44) * (0.86 + R() * 0.26);
+      const ch = h * (0.13 - t * 0.045) * (0.88 + R() * 0.24);
+      // Dark inner bough core for depth
+      paintNeedleCard(ctx, trunkX + (R() - 0.5) * reach * 0.18, by + ch * 0.10,
+        reach * 1.55, ch * 1.05, (R() - 0.5) * 0.14, { deep, mid: deep, lit: mid, needle: mid }, seed + 40 + i * 7);
+      // Side sweeping bough tufts (asymmetric left/right)
+      for (const side of [-1, 1]) {
+        const cx = trunkX + side * reach * (0.50 + R() * 0.22);
+        const cy = by + ch * (0.08 + R() * 0.18);
+        const bPal = side < 0
+          ? { deep: colorMix(deep, mid, 0.25), mid, lit, needle: lit }
+          : { deep, mid: colorMix(mid, deep, 0.35), lit: mid, needle };
+        paintNeedleCard(ctx, cx, cy, reach * (0.88 + R() * 0.26), ch * (0.85 + R() * 0.25),
+          side * (0.12 + R() * 0.18), bPal, seed + 80 + i * 13 + side);
+      }
+      // Sunlit center highlight bough
+      if (i > 0) {
+        paintNeedleCard(ctx, trunkX - reach * 0.14, by - ch * 0.12, reach * 0.92, ch * 0.76,
+          -0.08 + (R() - 0.5) * 0.16, clusterPal, seed + 160 + i * 9);
+      }
+    }
+    // Soft organic tapered apex
+    paintNeedleCard(ctx, x + lean, baseY - h * 0.94, w * 0.19, h * 0.14, -0.10, clusterPal, seed + 300);
+    paintNeedleCard(ctx, x + lean - w * 0.02, baseY - h * 0.99, w * 0.11, h * 0.11, 0.08, clusterPal, seed + 307);
+  }
+
+  /** Botanical dirt/path: value patches, ruts, moss and grit so the ground is never a beige strip. */
+  function paintGround(ctx, pts, fillColor, opts = {}) {
+    const { seed = 21, lightDir = [-0.68, -0.72] } = opts;
+    paintMass(ctx, pts, fillColor, {
+      seed, lightDir, inkWidth: 0, hatchAlpha: 0.20, hatchGap: 6.4, shadeColor: colorMix(fillColor, '#3a2a1c', 0.42),
+    });
+    if (!pts || pts.length < 3) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of pts) {
+      if (p[0] < minX) minX = p[0]; if (p[1] < minY) minY = p[1];
+      if (p[0] > maxX) maxX = p[0]; if (p[1] > maxY) maxY = p[1];
+    }
+    const R = typeof root.rng === 'function' ? root.rng(seed + 9) : Math.random;
+    const blobFn = typeof root.blob === 'function'
+      ? root.blob
+      : (cx, cy, rx, ry) => Array.from({ length: 12 }, (_, i) => [cx + Math.cos(i / 12 * TAU) * rx, cy + Math.sin(i / 12 * TAU) * ry]);
+    ctx.save();
+    for (let i = 0; i < 46; i++) {
+      const px = minX + R() * (maxX - minX);
+      const py = minY + R() * (maxY - minY);
+      const tone = R() > 0.62
+        ? colorMix(fillColor, '#efe0b4', 0.26)
+        : R() > 0.34
+          ? colorMix(fillColor, '#3d2c1c', 0.36)
+          : colorMix(fillColor, '#4d6a38', 0.34);
+      ctx.globalAlpha = 0.20 + R() * 0.26;
+      paintMass(ctx, blobFn(px, py, 8 + R() * 32, 3.5 + R() * 12, seed + 30 + i, { amp: 0.48, n: 11 }), tone, {
+        seed: seed + 30 + i, inkWidth: 0, hatchAlpha: 0.08,
+      });
+    }
+    ctx.restore();
+    for (let i = 0; i < 11; i++) {
+      const y = minY + (0.12 + i * 0.075) * (maxY - minY);
+      gouacheStroke(ctx, [
+        [minX + 10, y + (R() - 0.5) * 5],
+        [(minX + maxX) * 0.48, y + 4 + (R() - 0.5) * 8],
+        [maxX - 10, y + (R() - 0.5) * 6],
+      ], colorMix(fillColor, i % 2 ? '#2a1c12' : '#c4a46a', 0.34), 3.4 + R() * 3.6, {
+        seed: seed + 80 + i, load: 0.58, dryEnd: 0.36, alpha: 0.34, bristles: 4,
+      });
+    }
+    for (let i = 0; i < 18; i++) {
+      const px = minX + R() * (maxX - minX);
+      const py = minY + R() * (maxY - minY);
+      dryBrush(ctx, [[px, py], [px + 6 + R() * 10, py - 2], [px + 4, py + 3]],
+        colorMix('#5a7840', fillColor, 0.25), 2.4 + R() * 2.2, { seed: seed + 110 + i, alpha: 0.32, bristles: 3 });
+    }
+    for (let i = 0; i < 22; i++) {
+      const px = minX + R() * (maxX - minX);
+      const py = minY + R() * (maxY - minY);
+      paintStone(ctx, px, py, 3.2 + R() * 6.5, 1.8 + R() * 3.2, seed + 140 + i, {
+        color: R() > 0.5 ? '#8a8174' : '#6f685c', moss: R() > 0.45, lightDir,
+      });
+    }
+  }
+
+  /** Irregular slate stepping stone — never a gray pill ellipse. */
+  function paintStone(ctx, x, y, rx, ry, seed = 40, opts = {}) {
+    const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
+    const col = opts.color || '#8d877c';
+    const lightDir = opts.lightDir || [-0.68, -0.72];
+    ctx.save();
+    ctx.fillStyle = 'rgba(8,12,10,0.40)';
+    ctx.beginPath();
+    ctx.ellipse(x + 2, y + ry * 0.78, rx * 1.08, ry * 0.50, 0.08, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    const pts = [];
+    const n = 11;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + (R() - 0.5) * 0.42;
+      const jx = 0.48 + R() * 0.78;
+      const jy = 0.42 + R() * 0.82;
+      pts.push([x + Math.cos(a) * rx * jx, y + Math.sin(a) * ry * jy]);
+    }
+    paintMass(ctx, pts, col, {
+      seed, lightDir, rimColor: opts.rimColor || '#f0d7a4', inkWidth: 1.15, inkAlpha: 0.48,
+      hatchAlpha: 0.16, hatchGap: 4.2, shadeColor: colorMix(col, '#2c2a26', 0.46), wobAmp: 0.55,
+    });
+    paintMass(ctx, [
+      [x - rx * 0.78, y + ry * 0.08], [x + rx * 0.18, y + ry * 0.02],
+      [x + rx * 0.74, y + ry * 0.22], [x + rx * 0.58, y + ry * 0.78],
+      [x - rx * 0.70, y + ry * 0.74],
+    ], colorMix(col, '#3a3832', 0.38), { seed: seed + 3, lightDir, inkWidth: 0.65, hatchAlpha: 0.12 });
+    ctx.save();
+    ctx.strokeStyle = colorMix(col, '#2a2824', 0.45);
+    ctx.globalAlpha *= 0.45;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(x - rx * 0.42, y - ry * 0.08);
+    ctx.quadraticCurveTo(x - rx * 0.08, y + ry * 0.10, x + rx * 0.36, y - ry * 0.04);
+    ctx.stroke();
+    ctx.restore();
+    if (opts.moss !== false) {
+      ctx.save();
+      ctx.globalAlpha *= 0.72;
+      const blobFn = typeof root.blob === 'function' ? root.blob : (cx, cy, a, b) => [[cx - a, cy], [cx, cy - b], [cx + a, cy], [cx, cy + b]];
+      paintMass(ctx, blobFn(x - rx * 0.30, y - ry * 0.24, rx * 0.42, ry * 0.30, seed + 7, { amp: 0.46, n: 10 }), '#587841', {
+        seed: seed + 7, inkWidth: 0, hatchAlpha: 0,
+      });
+      paintMass(ctx, blobFn(x + rx * 0.22, y + ry * 0.10, rx * 0.22, ry * 0.18, seed + 8, { amp: 0.4, n: 9 }), '#4a6838', {
+        seed: seed + 8, inkWidth: 0, hatchAlpha: 0,
+      });
       ctx.restore();
     }
   }
@@ -590,9 +957,17 @@
     ];
     paintMass(ctx, headPts, skin, {
       seed, inkWidth: 1.3, inkAlpha: 0.62, wobAmp: 0.28,
-      shadeColor: colorMix(skin, '#6a382c', 0.36),
-      rimColor: '#fff1d4', hatchAlpha: 0.07,
+      shadeColor: colorMix(skin, '#6a382c', 0.42),
+      rimColor: '#fff1d4', hatchAlpha: 0.09,
     });
+    ctx.save();
+    ctx.fillStyle = colorMix(skin, '#6a382c', 0.38);
+    ctx.globalAlpha *= 0.22;
+    ctx.beginPath(); ctx.ellipse(-8, 6, 7.5, 9.5, 0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff4dc';
+    ctx.globalAlpha *= 0.7;
+    ctx.beginPath(); ctx.ellipse(8, -6, 6.2, 7.4, -0.2, 0, TAU); ctx.fill();
+    ctx.restore();
 
     ctx.save();
     ctx.fillStyle = blush; ctx.globalAlpha *= 0.24;
@@ -789,8 +1164,8 @@
       const rootPt = [hip[0] + hipOffX * sc * f, hip[1] + 5 * sc];
       const ankle = [foot.x, foot.y - 9 * sc];
       const ik = solve(rootPt, ankle, thigh, shin, -f);
-      paintLimb(ctx, ik.root, ik.joint, 7.6 * sc, 5.6 * sc, sockCol, { seed: sd, lightDir });
-      paintLimb(ctx, ik.joint, ik.end, 5.4 * sc, 4.0 * sc, sockCol, { seed: sd + 1, lightDir });
+      paintLimb(ctx, ik.root, ik.joint, 8.4 * sc, 5.2 * sc, sockCol, { seed: sd, lightDir });
+      paintLimb(ctx, ik.joint, ik.end, 5.6 * sc, 3.4 * sc, sockCol, { seed: sd + 1, lightDir });
       paintContact(ctx, foot.x, foot.groundY, {
         lift: Math.max(0, foot.groundY - foot.y),
         scale: sc,
@@ -821,11 +1196,20 @@
       const wrist = [elbow[0] + Math.cos(a2) * foreL, elbow[1] + Math.sin(a2) * foreL];
 
       const sleeveCol = isNear ? shirt : colorMix(shirt, '#2b2422', 0.20);
-      paintLimb(ctx, sh, elbow, 5.8 * sc, 4.6 * sc, sleeveCol, { seed: sd, lightDir, rimColor: isNear ? rimColor : null });
-      paintLimb(ctx, elbow, wrist, 4.5 * sc, 3.6 * sc, sleeveCol, { seed: sd + 1, lightDir });
-      // Hand
-      ctx.fillStyle = skin;
-      ctx.beginPath(); ctx.ellipse(wrist[0] + 2 * f * sc, wrist[1] + 1 * sc, 4.5 * sc, 3.6 * sc, a2, 0, TAU); ctx.fill();
+      paintLimb(ctx, sh, elbow, 7.0 * sc, 4.6 * sc, sleeveCol, { seed: sd, lightDir, rimColor: isNear ? rimColor : null });
+      paintLimb(ctx, elbow, wrist, 5.0 * sc, 3.1 * sc, sleeveCol, { seed: sd + 1, lightDir });
+      dryBrush(ctx, [
+        [sh[0] - 1.4 * f * sc, sh[1] + 4 * sc],
+        [elbow[0] - 1.2 * f * sc, elbow[1]],
+        [wrist[0], wrist[1] - 1 * sc],
+      ], colorMix(sleeveCol, '#5a4034', 0.28), 2.2 * sc, { seed: sd + 2, alpha: 0.22, bristles: 3 });
+      paintMass(ctx, [
+        [wrist[0] - 3.4 * sc, wrist[1] - 2.2 * sc],
+        [wrist[0] + 3.6 * sc, wrist[1] - 2.0 * sc],
+        [wrist[0] + 3.2 * sc, wrist[1] + 1.6 * sc],
+        [wrist[0] - 3.0 * sc, wrist[1] + 1.8 * sc],
+      ], colorMix(sleeveCol, '#efe6d4', 0.18), { seed: sd + 3, inkWidth: 0.7, hatchAlpha: 0.08 });
+      paintHand(ctx, [wrist[0] + 1.4 * f * sc, wrist[1] + 1.2 * sc], a2, f, sc, skin, sd + 4);
 
       // Wicker basket hanging naturally from near wrist with pendulum swing
       if (basket && isNear) {
@@ -864,6 +1248,11 @@
         [hip[0] - 28 * f * sc + drag * 1.15, hip[1] + 10 * sc],
       ];
       paintMass(ctx, backCloak, colorMix(cloak, '#1a0a0c', 0.32), { seed: seed + 2, lightDir, inkWidth: 1.3 });
+      dryBrush(ctx, [
+        [shoulder[0] - 18 * f * sc, shoulder[1] + 10 * sc],
+        [hip[0] - 24 * f * sc + drag, hip[1] + 22 * sc],
+        [hip[0] - 26 * f * sc + drag * 1.1, hip[1] + 40 * sc],
+      ], colorMix(cloak, '#2a080c', 0.40), 5.0 * sc, { seed: seed + 3, alpha: 0.30, bristles: 4 });
     }
 
     // 2. Far arm & far leg
@@ -884,6 +1273,16 @@
       [hip[0] - 25 * sc + Math.min(0, strideSpread * f) * f + drag * 0.25, skirtHemY + 1 * sc],
     ];
     paintMass(ctx, skirtPts, skirt, { seed: seed + 20, lightDir, rimColor, hatchAlpha: 0.22 });
+    dryBrush(ctx, [
+      [hip[0] - 6 * sc, hip[1] - 2 * sc],
+      [hip[0] - 10 * sc, hip[1] + 18 * sc],
+      [hip[0] - 16 * sc, skirtHemY - 2 * sc],
+    ], colorMix(skirt, '#1a241c', 0.38), 3.4 * sc, { seed: seed + 21, alpha: 0.30, bristles: 3 });
+    dryBrush(ctx, [
+      [hip[0] + 4 * sc, hip[1]],
+      [hip[0] + 8 * sc, hip[1] + 16 * sc],
+      [hip[0] + 12 * sc, skirtHemY - 1 * sc],
+    ], colorMix(skirt, '#d8e0c8', 0.16), 2.8 * sc, { seed: seed + 23, alpha: 0.22, bristles: 3 });
     if (apron) {
       const apronPts = [
         [hip[0] - 6 * f * sc, hip[1] - 4 * sc],
@@ -901,7 +1300,22 @@
       [hip[0] + 12 * sc, hip[1] - 4 * sc],
       [hip[0] - 12 * sc, hip[1] - 4 * sc],
     ];
-    paintMass(ctx, torsoPts, shirt, { seed: seed + 25, lightDir, rimColor, hatchAlpha: 0.12 });
+    paintMass(ctx, torsoPts, shirt, { seed: seed + 25, lightDir, rimColor, hatchAlpha: 0.16 });
+    paintMass(ctx, [
+      [shoulder[0] - 11 * sc, shoulder[1] - 1 * sc],
+      [shoulder[0] + 10 * sc, shoulder[1] - 1 * sc],
+      [shoulder[0] + 8 * sc, shoulder[1] + 7 * sc],
+      [shoulder[0] - 9 * sc, shoulder[1] + 8 * sc],
+    ], colorMix(shirt, '#d8c8b0', 0.22), { seed: seed + 24, lightDir, inkWidth: 0.8, hatchAlpha: 0.08 });
+    dryBrush(ctx, [
+      [shoulder[0] - 6 * sc, shoulder[1] + 8 * sc],
+      [hip[0] - 5 * sc, hip[1] - 10 * sc],
+      [hip[0] - 3 * sc, hip[1] - 4 * sc],
+    ], colorMix(shirt, '#6a4a38', 0.32), 3.6 * sc, { seed: seed + 26, alpha: 0.26, bristles: 3 });
+    dryBrush(ctx, [
+      [shoulder[0] + 5 * sc, shoulder[1] + 10 * sc],
+      [hip[0] + 4 * sc, hip[1] - 8 * sc],
+    ], colorMix(shirt, '#fff4e0', 0.18), 2.8 * sc, { seed: seed + 27, alpha: 0.20, bristles: 3 });
 
     // 6. Hair back (braid or bun) + sculpted neck + 7-viseme expressive head
     if (hairStyle === 'bun') {
@@ -921,8 +1335,15 @@
       paintMass(ctx, braidPts, hair, { seed: seed + 31, lightDir, inkWidth: 1.2 });
     }
 
-    // Neck
-    paintLimb(ctx, [shoulder[0], shoulder[1] - 2 * sc], [headPos[0], headPos[1] + 12 * sc], 5.2 * sc, 4.8 * sc, colorMix(skin, '#784836', 0.14), { seed: seed + 33, inkWidth: 1.0 });
+    // Neck with a jaw shadow so the head is not glued onto the torso.
+    paintLimb(ctx, [shoulder[0], shoulder[1] - 1 * sc], [headPos[0], headPos[1] + 13 * sc], 6.6 * sc, 5.0 * sc, colorMix(skin, '#784836', 0.16), { seed: seed + 33, inkWidth: 0.85, lightDir });
+    ctx.save();
+    ctx.fillStyle = colorMix(skin, '#6a382c', 0.34);
+    ctx.globalAlpha *= 0.28;
+    ctx.beginPath();
+    ctx.ellipse(headPos[0] - 1.2 * f * sc, headPos[1] + 14 * sc, 6.4 * sc, 3.2 * sc, 0.1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
 
     // Expressive Head & Viseme Lip-Sync Face
     ctx.save();
@@ -939,11 +1360,23 @@
     // Fitted fairytale hood over head!
     if (hood) {
       const hoodPts = [
-        [-22 * f * sc, 12 * sc], [-25 * f * sc, -12 * sc], [-10 * f * sc, -29 * sc],
-        [10 * f * sc, -27 * sc], [19 * f * sc, -14 * sc], [10 * f * sc, -18 * sc],
-        [-7 * f * sc, -15 * sc], [-13 * f * sc, 6 * sc], [-2 * f * sc, 17 * sc], [-15 * f * sc, 20 * sc],
+        [-20 * f * sc, 14 * sc], [-26 * f * sc, 2 * sc], [-27 * f * sc, -12 * sc],
+        [-18 * f * sc, -26 * sc], [-4 * f * sc, -32 * sc], [10 * f * sc, -28 * sc],
+        [20 * f * sc, -16 * sc], [16 * f * sc, -8 * sc], [8 * f * sc, -16 * sc],
+        [-6 * f * sc, -14 * sc], [-14 * f * sc, 4 * sc], [-4 * f * sc, 16 * sc],
+        [-16 * f * sc, 20 * sc],
       ];
-      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor, hatchAlpha: 0.22, inkWidth: 1.5 });
+      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor, hatchAlpha: 0.22, inkWidth: 1.15, corner: 1.8 });
+      paintMass(ctx, [
+        [-15 * f * sc, 8 * sc], [-19 * f * sc, -6 * sc], [-8 * f * sc, -20 * sc],
+        [5 * f * sc, -16 * sc], [-1 * f * sc, 0 * sc], [-10 * f * sc, 12 * sc],
+      ], colorMix(hood, '#4a0c12', 0.28), { seed: seed + 37, lightDir, inkWidth: 0, hatchAlpha: 0.08, corner: 1.7 });
+      dryBrush(ctx, [
+        [-18 * f * sc, -8 * sc], [-8 * f * sc, -22 * sc], [8 * f * sc, -18 * sc],
+      ], colorMix(hood, '#f0c8b0', 0.18), 3.2 * sc, { seed: seed + 46, alpha: 0.22, bristles: 3 });
+      dryBrush(ctx, [
+        [-20 * f * sc, 4 * sc], [-22 * f * sc, -10 * sc], [-12 * f * sc, -24 * sc],
+      ], colorMix(hood, '#3a0c10', 0.36), 3.6 * sc, { seed: seed + 47, alpha: 0.28, bristles: 3 });
     }
     ctx.restore();
 
@@ -956,7 +1389,28 @@
         [hip[0] - 24 * f * sc + drag * 0.9, hip[1] + 36 * sc],
         [shoulder[0] - 18 * f * sc + drag * 0.4, shoulder[1] + 22 * sc],
       ];
-      paintMass(ctx, frontCloak, cloak, { seed: seed + 40, lightDir, rimColor, hatchAlpha: 0.24, inkWidth: 1.5 });
+      paintMass(ctx, frontCloak, cloak, { seed: seed + 40, lightDir, rimColor, hatchAlpha: 0.36, hatchGap: 5.2, inkWidth: 1.15 });
+      paintMass(ctx, [
+        [shoulder[0] - 8 * f * sc, shoulder[1] + 2 * sc],
+        [shoulder[0] + 2 * f * sc, shoulder[1] + 4 * sc],
+        [hip[0] - 6 * f * sc + drag * 0.3, hip[1] + 22 * sc],
+        [hip[0] - 16 * f * sc + drag * 0.5, hip[1] + 18 * sc],
+      ], colorMix(cloak, '#4a0c12', 0.28), { seed: seed + 39, lightDir, inkWidth: 0, hatchAlpha: 0.10 });
+      dryBrush(ctx, [
+        [shoulder[0] - 4 * f * sc, shoulder[1] + 4 * sc],
+        [hip[0] - 10 * f * sc + drag * 0.4, hip[1] + 16 * sc],
+        [hip[0] - 18 * f * sc + drag * 0.8, hip[1] + 32 * sc],
+      ], colorMix(cloak, '#3a0c10', 0.38), 4.2 * sc, { seed: seed + 41, alpha: 0.34, bristles: 4 });
+      dryBrush(ctx, [
+        [shoulder[0] - 10 * f * sc, shoulder[1] + 8 * sc],
+        [hip[0] - 14 * f * sc + drag * 0.5, hip[1] + 20 * sc],
+        [hip[0] - 20 * f * sc + drag * 0.9, hip[1] + 34 * sc],
+      ], colorMix(cloak, '#2a080c', 0.42), 3.4 * sc, { seed: seed + 44, alpha: 0.30, bristles: 3 });
+      dryBrush(ctx, [
+        [shoulder[0] + 6 * f * sc, shoulder[1] + 2 * sc],
+        [hip[0] + 2 * f * sc, hip[1] + 14 * sc],
+        [hip[0] - 2 * f * sc, hip[1] + 26 * sc],
+      ], colorMix(cloak, '#f0c8b0', 0.22), 3.4 * sc, { seed: seed + 43, alpha: 0.20, bristles: 3 });
       // Brass clasp at collar
       ctx.fillStyle = '#e8c166';
       ctx.beginPath(); ctx.arc(shoulder[0] + 6 * f * sc, shoulder[1] - 2 * sc, 3.2 * sc, 0, TAU); ctx.fill();
@@ -984,7 +1438,7 @@
       t = 0,
       color = '#3b424d',
       ruffColor = '#9aa3ae',
-      eyeColor = '#f4b538',
+      eyeColor = '#c9922a',
       viseme = null,
       alpha = 1,
       lightDir = [-0.7, -0.7],
@@ -999,174 +1453,167 @@
     const darkCoat = colorMix(color, '#12161c', 0.42);
     const breath = Math.sin(t * 2.5) * 1.5 * sc;
     const earTwitch = Math.sin(t * 3.1) > 0.92 ? 0.14 : 0;
+    const Rfur = typeof root.rng === 'function' ? root.rng(seed + 77) : Math.random;
 
     ctx.save();
     ctx.globalAlpha *= alpha;
 
-    // Ground cast shadow
     ctx.fillStyle = 'rgba(12,16,14,0.30)';
     ctx.beginPath();
-    ctx.ellipse(gait.worldX, gait.groundY + 2 * sc, 56 * sc, 8 * sc, 0, 0, TAU);
+    ctx.ellipse(gait.worldX, gait.groundY + 2 * sc, 58 * sc, 8 * sc, 0, 0, TAU);
     ctx.fill();
 
-    const drawLeg = (hipPt, pawPt, col, isFront, sd, isNear = false) => {
-      // Single continuous organic canine leg silhouette.
-      // Near legs omit the top ink border so shoulder/haunch melt seamlessly into the torso.
-      const mid = [
-        (hipPt[0] + pawPt.x) * 0.5 + (isFront ? -7 : 10) * f * sc,
-        (hipPt[1] + pawPt.y) * 0.5 - 1 * sc,
-      ];
-      ctx.fillStyle = `rgba(10,14,12,${(0.36 * pawPt.contact).toFixed(3)})`;
-      ctx.beginPath(); ctx.ellipse(pawPt.x, pawPt.groundY + 1, 9 * sc, 3 * sc, 0, 0, TAU); ctx.fill();
+    const drawLeg = (hipPt, pawPt, col, isFront, sd) => {
+      const joint = isFront
+        ? [
+            hipPt[0] + (pawPt.x - hipPt[0]) * 0.40 - 4.2 * f * sc,
+            hipPt[1] + (pawPt.y - hipPt[1]) * 0.48,
+          ]
+        : [
+            hipPt[0] + (pawPt.x - hipPt[0]) * 0.36 + 8.0 * f * sc,
+            hipPt[1] + (pawPt.y - hipPt[1]) * 0.44,
+          ];
+      const hock = isFront
+        ? [pawPt.x - 1.6 * f * sc, pawPt.y - 12 * sc]
+        : [pawPt.x + 6.4 * f * sc, pawPt.y - 14 * sc];
       paintContact(ctx, pawPt.x, pawPt.groundY, {
         lift: Math.max(0, pawPt.groundY - pawPt.y),
         scale: sc,
         alpha: 0.30,
       });
-      const rTop = (isFront ? 9.5 : 11.2) * sc;
-      const rMid = 5.4 * sc;
-      const rAnk = 3.8 * sc;
-      const legPts = [
-        [hipPt[0] - rTop * 0.85 * f, hipPt[1] - 3 * sc],
-        [hipPt[0] + rTop * 0.85 * f, hipPt[1] - 2 * sc],
-        [mid[0] + rMid * f, mid[1]],
-        [pawPt.x + (rAnk + 1.2 * sc) * f, pawPt.y - 5.5 * sc],
-        [pawPt.x + 10.5 * f * sc, pawPt.y - 2.5 * sc],
-        [pawPt.x + 11.0 * f * sc, pawPt.y],
-        [pawPt.x - 5.5 * f * sc, pawPt.y],
-        [pawPt.x - rAnk * f, pawPt.y - 5.5 * sc],
-        [mid[0] - rMid * f, mid[1] + 1 * sc],
-      ];
-      paintMass(ctx, legPts, col, {
-        seed: sd, lightDir, inkWidth: isNear ? 0 : 0.75,
-        hatchAlpha: 0.14, wobAmp: 0.28, corner: 1.6,
+      const rTop = (isFront ? 14.2 : 17.4) * sc;
+      const rJoint = (isFront ? 9.2 : 11.0) * sc;
+      const rHock = 5.6 * sc;
+      const rPaw = 5.2 * sc;
+      const chain = [hipPt, joint, hock, [pawPt.x, pawPt.y - 2.4 * sc]];
+      const radii = [rTop, rJoint, rHock, rPaw];
+      const left = [], right = [];
+      for (let i = 0; i < chain.length; i++) {
+        const prev = chain[Math.max(0, i - 1)], next = chain[Math.min(chain.length - 1, i + 1)];
+        const dx = next[0] - prev[0], dy = next[1] - prev[1], l = Math.hypot(dx, dy) || 1;
+        const nx = -dy / l, ny = dx / l;
+        const kink = i === 2 ? (isFront ? -2.4 : 3.2) * f * sc : 0;
+        left.push([chain[i][0] + nx * radii[i] + kink, chain[i][1] + ny * radii[i]]);
+        right.push([chain[i][0] - nx * radii[i] + kink * 0.4, chain[i][1] - ny * radii[i]]);
+      }
+      paintMass(ctx, left.concat(right.reverse()), col, {
+        seed: sd, lightDir, inkWidth: 0.7, inkAlpha: 0.38, hatchAlpha: 0.10, corner: 1.7,
       });
-      if (isNear) {
-        // Ink only the lower outer leg & paw (below torso belly) — never a horizontal cut across shoulder/hip!
-        const lowerOutline = [
-          [hipPt[0] + rTop * 0.72 * f, hipPt[1] + 10 * sc],
-          [mid[0] + rMid * f, mid[1]],
-          [pawPt.x + (rAnk + 1.2 * sc) * f, pawPt.y - 5.5 * sc],
-          [pawPt.x + 10.5 * f * sc, pawPt.y - 2.5 * sc],
-          [pawPt.x + 11.0 * f * sc, pawPt.y],
-          [pawPt.x - 5.5 * f * sc, pawPt.y],
-          [pawPt.x - rAnk * f, pawPt.y - 5.5 * sc],
-          [mid[0] - rMid * f, mid[1] + 1 * sc],
-          [hipPt[0] - rTop * 0.70 * f, hipPt[1] + 10 * sc],
-        ];
-        ctx.save();
-        ctx.strokeStyle = colorMix(col, '#101214', 0.66);
-        ctx.lineWidth = 1.05;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.globalAlpha *= 0.78;
-        ctx.beginPath();
-        lowerOutline.forEach((pt, idx) => (idx ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1])));
-        ctx.stroke();
-        ctx.restore();
+      paintMass(ctx, [
+        [pawPt.x - 5.8 * f * sc, pawPt.y - 4.6 * sc],
+        [pawPt.x + 6.4 * f * sc, pawPt.y - 5.2 * sc],
+        [pawPt.x + 13.0 * f * sc, pawPt.y - 1.0 * sc],
+        [pawPt.x + 11.4 * f * sc, pawPt.y + 0.6 * sc],
+        [pawPt.x - 6.2 * f * sc, pawPt.y + 0.5 * sc],
+      ], col, { seed: sd + 6, lightDir, inkWidth: 0.65, hatchAlpha: 0.10, corner: 1.6 });
+      for (let i = 0; i < 7; i++) {
+        const u = i / 6;
+        const px = mixN(hipPt[0], pawPt.x, u);
+        const py = mixN(hipPt[1], pawPt.y, u);
+        gouacheStroke(ctx, [
+          [px - 2.2 * f * sc, py - 3 * sc],
+          [px + 1.4 * f * sc, py + 2 * sc],
+          [px + 3.2 * f * sc, py + 7 * sc],
+        ], i % 2 ? colorMix(col, '#d5deea', 0.18) : colorMix(col, '#12161c', 0.28), 2.2 * sc, {
+          seed: sd + 8 + i, load: 0.62, dryEnd: 0.42, alpha: 0.36, bristles: 3,
+        });
       }
     };
 
     const farHaunch = [gait.haunch[0] + 6 * f * sc, gait.haunch[1] + 2 * sc];
     const farShoulder = [gait.shoulder[0] - 8 * f * sc, gait.shoulder[1] + 2 * sc];
-    drawLeg(farHaunch, gait.backFar, darkCoat, false, seed + 1, false);
-    drawLeg(farShoulder, gait.frontFar, darkCoat, true, seed + 5, false);
+    drawLeg(farHaunch, gait.backFar, darkCoat, false, seed + 1);
+    drawLeg(farShoulder, gait.frontFar, darkCoat, true, seed + 5);
 
-    // Bushy organic swaying tail with soft pale tip
     const hx = gait.haunch[0], hy = gait.haunch[1] + breath * 0.4;
-    const sw = (gait.tailSway || 0) * 18 * sc;
-    const tailPts = [
-      [hx - 4 * f * sc, hy - 9 * sc],
-      [hx - 24 * f * sc, hy - 3 * sc + sw * 0.35],
-      [hx - 48 * f * sc, hy + 8 * sc + sw * 0.72],
-      [hx - 66 * f * sc, hy + 21 * sc + sw],
-      [hx - 54 * f * sc, hy + 33 * sc + sw],
-      [hx - 30 * f * sc, hy + 21 * sc + sw * 0.6],
-      [hx - 14 * f * sc, hy + 10 * sc + sw * 0.25],
-    ];
-    paintMass(ctx, tailPts, darkCoat, { seed: seed + 10, lightDir, hatchAlpha: 0.24, corner: 1.8 });
-    paintMass(ctx, [
-      [hx - 48 * f * sc, hy + 14 * sc + sw * 0.8],
-      [hx - 64 * f * sc, hy + 22 * sc + sw],
-      [hx - 54 * f * sc, hy + 30 * sc + sw],
-      [hx - 40 * f * sc, hy + 22 * sc + sw * 0.75],
-    ], ruffColor, { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 1.6 });
-
-    // Organic S-curved wolf torso (deep chest, tucked waist, muscular haunch)
     const sx = gait.shoulder[0], sy = gait.shoulder[1] + breath;
+    const sw = (gait.tailSway || 0) * 18 * sc;
     const arch = gait.spineArch || 0;
-    const torsoPts = [
-      [hx - 14 * f * sc, hy - 10 * sc],
-      [hx + (sx - hx) * 0.30, Math.min(hy, sy) - 15 * sc - arch * 0.65],
-      [(hx + sx) * 0.5, Math.min(hy, sy) - 19 * sc - arch],
-      [sx - 6 * f * sc, sy - 25 * sc],
-      [sx + 8 * f * sc, sy - 23 * sc],
-      [sx + 16 * f * sc, sy - 16 * sc],
-      [sx + 20 * f * sc, sy - 6 * sc],
-      [sx + 18 * f * sc, sy + 6 * sc],
-      [sx + 14 * f * sc, sy + 16 * sc],
-      [(hx + sx) * 0.5, hy + 7 * sc],
-      [hx - 2 * f * sc, hy + 11 * sc],
-      [hx - 10 * f * sc, hy + 14 * sc],
-    ];
-    paintMass(ctx, torsoPts, color, { seed: seed + 12, lightDir, rimColor, hatchAlpha: 0.24, corner: 1.8 });
 
-    // Fur: dry-brush streaks along the spine and flank, so the coat is a
-    // painted surface instead of one flat polygon of colour.
-    for (let i = 0; i < 3; i++) {
-      const off = (i - 1) * 8 * sc;
-      const furPts = [
-        [hx + 4 * f * sc, hy - 6 * sc + off],
-        [hx + (sx - hx) * 0.25, (hy + sy) * 0.5 - 14 * sc + off],
-        [(hx + sx) * 0.5, (hy + sy) * 0.5 - 10 * sc + off],
-        [sx - (sx - hx) * 0.25, (hy + sy) * 0.5 - 6 * sc + off],
-        [sx - 6 * f * sc, sy - 4 * sc + off],
-      ];
-      dryBrush(ctx, furPts, colorMix(color, '#e8eef6', 0.26), 6 * sc, {
-        seed: seed + 41 + i * 5, alpha: 0.13, bristles: 4, spread: 0.5,
-      });
+    paintMass(ctx, [
+      [hx - 4 * f * sc, hy - 10 * sc],
+      [hx - 24 * f * sc, hy - 14 * sc + sw * 0.25],
+      [hx - 48 * f * sc, hy - 4 * sc + sw * 0.65],
+      [hx - 70 * f * sc, hy + 10 * sc + sw],
+      [hx - 64 * f * sc, hy + 24 * sc + sw],
+      [hx - 42 * f * sc, hy + 18 * sc + sw * 0.7],
+      [hx - 20 * f * sc, hy + 8 * sc + sw * 0.28],
+      [hx - 8 * f * sc, hy + 2 * sc],
+    ], darkCoat, { seed: seed + 10, lightDir, hatchAlpha: 0.10, corner: 2.0 });
+    paintMass(ctx, [
+      [hx - 50 * f * sc, hy + 10 * sc + sw * 0.78],
+      [hx - 70 * f * sc, hy + 15 * sc + sw],
+      [hx - 60 * f * sc, hy + 23 * sc + sw],
+      [hx - 46 * f * sc, hy + 17 * sc + sw * 0.72],
+    ], colorMix(color, ruffColor, 0.58), { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 2.2 });
+
+    // One anatomical torso: heavy haunch, tucked loin, deep brisket (no harsh sticker rim).
+    paintMass(ctx, [
+      [hx - 28 * f * sc, hy + 2 * sc],
+      [hx - 24 * f * sc, hy - 22 * sc],
+      [hx - 8 * f * sc, hy - 32 * sc - arch * 0.35],
+      [mixN(hx, sx, 0.42), mixN(hy, sy, 0.42) - 28 * sc - arch],
+      [sx - 4 * f * sc, sy - 34 * sc],
+      [sx + 16 * f * sc, sy - 22 * sc],
+      [sx + 26 * f * sc, sy - 4 * sc],
+      [sx + 18 * f * sc, sy + 16 * sc],
+      [sx + 2 * f * sc, sy + 28 * sc],
+      [mixN(hx, sx, 0.48), Math.max(hy, sy) + 16 * sc],
+      [hx + 10 * f * sc, hy + 20 * sc],
+      [hx - 8 * f * sc, hy + 28 * sc],
+      [hx - 26 * f * sc, hy + 16 * sc],
+    ], color, { seed: seed + 12, lightDir, rimColor: null, hatchAlpha: 0.08, corner: 2.2, inkWidth: 0.9, inkAlpha: 0.48 });
+
+    paintMass(ctx, [
+      [hx + 6 * f * sc, hy + 8 * sc],
+      [mixN(hx, sx, 0.5), Math.max(hy, sy) + 12 * sc],
+      [sx + 4 * f * sc, sy + 18 * sc],
+      [sx - 8 * f * sc, sy + 8 * sc],
+      [hx + 2 * f * sc, hy + 12 * sc],
+    ], colorMix(color, '#0c1016', 0.48), { seed: seed + 18, lightDir, inkWidth: 0, hatchAlpha: 0.04, corner: 1.8 });
+
+    // Soft layered spine highlight tufts instead of messy torso scribbles
+    for (let i = 0; i < 10; i++) {
+      const u = i / 9;
+      const bx = mixN(hx, sx, u);
+      const by = mixN(hy, sy, u) - 24 * sc - Math.sin(u * PI) * 3 * sc;
+      const l = (2.6 + Rfur() * 3.4) * sc;
+      dryBrush(ctx, [
+        [bx, by],
+        [bx - 2.0 * f * sc, by - l * 0.6],
+        [bx - 4.0 * f * sc, by - l],
+      ], colorMix(color, '#c8d2de', 0.22), 1.8 * sc, { seed: seed + 60 + i, alpha: 0.22, bristles: 2, spread: 0.35 });
     }
 
-    // Soft silver chest ruff blended seamlessly into chest/neck/shoulder (no hard cutout border)
-    const ruffPts = [
+    drawLeg(gait.haunch, gait.backNear, color, false, seed + 20);
+    drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25);
+
+    paintMass(ctx, [
       [sx - 4 * f * sc, sy - 18 * sc],
-      [sx + 10 * f * sc, sy - 20 * sc],
+      [sx + 10 * f * sc, sy - 22 * sc],
       [sx + 22 * f * sc, sy - 8 * sc],
-      [sx + 20 * f * sc, sy + 6 * sc],
-      [sx + 11 * f * sc, sy + 18 * sc],
-      [sx - 3 * f * sc, sy + 14 * sc],
-      [sx - 8 * f * sc, sy - 2 * sc],
-    ];
-    paintMass(ctx, ruffPts, ruffColor, { seed: seed + 15, lightDir, inkWidth: 0, hatchAlpha: 0.10, corner: 1.8 });
+      [sx + 18 * f * sc, sy + 8 * sc],
+      [sx + 6 * f * sc, sy + 16 * sc],
+      [sx - 8 * f * sc, sy + 6 * sc],
+    ], ruffColor, { seed: seed + 15, lightDir, inkWidth: 0, hatchAlpha: 0.12, corner: 1.9 });
 
-    drawLeg(gait.haunch, gait.backNear, color, false, seed + 20, true);
-    drawLeg(gait.shoulder, gait.frontNear, color, true, seed + 25, true);
+    paintMass(ctx, [
+      [sx + 10 * f * sc, sy - 22 * sc],
+      [sx + 24 * f * sc, sy - 26 * sc],
+      [sx + 32 * f * sc, sy - 12 * sc],
+      [sx + 22 * f * sc, sy + 2 * sc],
+      [sx + 8 * f * sc, sy - 4 * sc],
+    ], colorMix(color, ruffColor, 0.16), { seed: seed + 13, lightDir, inkWidth: 0.5, hatchAlpha: 0.10, corner: 1.8 });
 
-    // Subtle dry-brush fur strokes bridging shoulder & haunch into the torso
-    // (no solid oval patch that creates a dark shading ring)
-    dryBrush(ctx, [
-      [hx - 6 * f * sc, hy - 8 * sc],
-      [hx + 2 * f * sc, hy],
-      [hx + 6 * f * sc, hy + 10 * sc],
-    ], colorMix(color, '#d8e0ea', 0.18), 7 * sc, { seed: seed + 27, alpha: 0.22, bristles: 4, spread: 0.5 });
-    dryBrush(ctx, [
-      [sx - 4 * f * sc, sy - 9 * sc],
-      [sx + 2 * f * sc, sy],
-      [sx + 5 * f * sc, sy + 9 * sc],
-    ], colorMix(color, '#d8e0ea', 0.18), 7 * sc, { seed: seed + 28, alpha: 0.22, bristles: 4, spread: 0.5 });
-
-    // Sculpted Wolf Head + Organic Curved Articulated Jaw
     ctx.save();
-    ctx.translate(sx + 18 * f * sc, sy - 18 * sc);
-    ctx.scale(f * sc, sc);
+    ctx.translate(sx + 20 * f * sc, sy - 20 * sc);
+    ctx.scale(f * sc * 1.16, sc * 1.16);
     ctx.rotate(-0.07 + Math.sin(t * 1.8) * 0.03 + jawOpen * 0.05);
 
-    // Back ear (organic curved silhouette)
     ctx.save(); ctx.rotate(-earTwitch);
     paintMass(ctx, [[-6, -16], [-2, -31], [4, -44], [9, -36], [13, -24], [15, -14]], darkCoat, { seed: seed + 30, inkWidth: 1.2, corner: 1.5 });
     ctx.restore();
 
-    // Organic tapered lower jaw (curved chin, NOT a blocky gray box!)
     ctx.save();
     ctx.translate(0, 3);
     ctx.rotate(jawOpen * 0.42);
@@ -1181,42 +1628,36 @@
     paintMass(ctx, [[-6, -1], [14, -2], [33, -1], [31, 4], [21, 8], [7, 9], [-5, 6]], '#78828e', { seed: seed + 32, inkWidth: 1.2, wobAmp: 0.25, corner: 1.6 });
     ctx.restore();
 
-    // Sculpted upper skull & tapered snout
     const skullPts = [
-      [-20, 6], [-21, -6], [-16, -16], [-6, -22], [4, -23], [14, -18], [22, -11],
-      [31, -8], [41, -6], [45, -2], [42, 3], [30, 5], [14, 5], [2, 8], [-8, 9],
+      [-24, 8], [-25, -6], [-19, -18], [-8, -24], [5, -24], [17, -18], [26, -11],
+      [35, -8], [46, -5], [52, -2], [47, 4], [34, 6], [17, 7], [4, 10], [-10, 11],
     ];
-    paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor, hatchAlpha: 0.22, corner: 1.6 });
-    // Subtle blended cheek fur sweep (mid-tone so it integrates naturally into the jaw)
-    paintMass(ctx, [[-17, 1], [-8, -1], [0, 4], [-5, 10], [-14, 9]], colorMix(color, ruffColor, 0.42), { seed: seed + 36, inkWidth: 0, hatchAlpha: 0, corner: 1.6 });
+    paintMass(ctx, skullPts, color, { seed: seed + 35, lightDir, rimColor: null, hatchAlpha: 0.10, corner: 1.9, inkWidth: 0.9, inkAlpha: 0.48 });
+    paintMass(ctx, [[-18, 1], [-8, -2], [1, 4], [-4, 12], [-15, 11]], colorMix(color, ruffColor, 0.42), { seed: seed + 36, inkWidth: 0, hatchAlpha: 0, corner: 1.6 });
     if (jawOpen > 0.10) {
       ctx.fillStyle = '#f6f0e2';
-      ctx.beginPath(); ctx.moveTo(27, 4); ctx.lineTo(29, 10); ctx.lineTo(31, 4); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(25, 4); ctx.lineTo(27, 10); ctx.lineTo(29, 4); ctx.fill();
     }
-    // Wet black nose
     ctx.fillStyle = '#15181c';
-    ctx.beginPath(); ctx.ellipse(43, -2, 4.5, 3.5, 0.15, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.beginPath(); ctx.arc(42, -3.1, 1.2, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(49, -2, 4.0, 3.0, 0.15, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.40)';
+    ctx.beginPath(); ctx.arc(55, -3.1, 1.1, 0, TAU); ctx.fill();
 
-    // Front ear (organic curved silhouette + soft inner tuft)
     ctx.save(); ctx.rotate(earTwitch);
     paintMass(ctx, [[-15, -12], [-13, -29], [-8, -45], [-2, -35], [4, -23], [6, -14]], color, { seed: seed + 38, lightDir, inkWidth: 1.3, corner: 1.5 });
     paintMass(ctx, [[-10, -18], [-8, -32], [-5, -35], [-1, -24], [0, -18]], '#6e6a6e', { seed: seed + 39, inkWidth: 0, corner: 1.5 });
     ctx.restore();
 
-    // Glowing amber eye + sculpted dark brow ridge
     ctx.save();
-    ctx.fillStyle = 'rgba(255,190,64,0.32)';
-    ctx.beginPath(); ctx.arc(13, -9, 9, 0, TAU); ctx.fill();
-    paintMass(ctx, [[6, -10], [13, -15], [21, -8], [13, -4]], eyeColor, { seed: seed + 40, inkWidth: 1.1, hatchAlpha: 0, corner: 1.2 });
+    ctx.fillStyle = 'rgba(196,146,42,0.18)';
+    ctx.beginPath(); ctx.arc(13, -9, 6.2, 0, TAU); ctx.fill();
+    paintMass(ctx, [[8, -10], [13, -13.5], [18.5, -8.5], [13, -5.5]], eyeColor, { seed: seed + 40, inkWidth: 0.9, hatchAlpha: 0, corner: 1.2 });
     ctx.fillStyle = '#140e09';
-    ctx.beginPath(); ctx.ellipse(14, -9.5, 1.7, 3.3, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(13.6, -9.4, 1.5, 2.8, 0, 0, TAU); ctx.fill();
     ctx.fillStyle = '#fff9e6';
-    ctx.beginPath(); ctx.arc(12.2, -11, 1.1, 0, TAU); ctx.fill();
-    // Expressive hooded brow ridge
-    ctx.strokeStyle = darkCoat; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(4, -12.5); ctx.quadraticCurveTo(13, -17.5, 22.5, -10.5); ctx.stroke();
+    ctx.beginPath(); ctx.arc(12.4, -10.6, 0.9, 0, TAU); ctx.fill();
+    ctx.strokeStyle = darkCoat; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(5, -12.2); ctx.quadraticCurveTo(13, -16.4, 21.5, -10.2); ctx.stroke();
     ctx.restore();
 
     ctx.restore();
@@ -1225,9 +1666,30 @@
 
   // ==================== 5. CINEMATIC POST-GRADE ====================
   let _cachedPaper = null;
+  let _cachedGouache = null;
+  function makeGouacheTexture(seed = 515) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    const R = typeof root.rng === 'function' ? root.rng(seed) : Math.random;
+    g.clearRect(0, 0, 256, 256);
+    g.lineCap = 'round';
+    for (let i = 0; i < 220; i++) {
+      const x = R() * 256, y = R() * 256;
+      const len = 10 + R() * 22;
+      const ang = -0.7 + (R() - 0.5) * 1.1;
+      g.strokeStyle = R() > 0.5 ? 'rgba(255,244,214,0.55)' : 'rgba(42,36,32,0.50)';
+      g.lineWidth = 2.4 + R() * 4.2;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + Math.cos(ang) * len * 0.5, y + Math.sin(ang) * len * 0.5, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      g.stroke();
+    }
+    return c;
+  }
   function gradeFrame(ctx, W, H, opts = {}) {
     const {
-      paperAlpha = 0.13,
+      paperAlpha = 0.24,
       frame = 0,
       vignette = 0.34,
       scopeBar = 28,
@@ -1235,6 +1697,7 @@
       tintAlpha = 0.08,
     } = opts;
     if (!_cachedPaper) _cachedPaper = makePaperTexture(404);
+    if (!_cachedGouache) _cachedGouache = makeGouacheTexture(515);
     ctx.save();
     if (tintColor) {
       ctx.fillStyle = tintColor;
@@ -1286,10 +1749,14 @@
       paperTex: makePaperTexture,
       mass: paintMass,
       dryBrush,
+      gouache: gouacheStroke,
       limb: paintLimb,
       boot: paintBoot,
       contact: paintContact,
       canopy: paintCanopy,
+      pine: paintPine,
+      ground: paintGround,
+      stone: paintStone,
       face: paintFace,
       grade: gradeFrame,
     },

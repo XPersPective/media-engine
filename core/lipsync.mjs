@@ -182,18 +182,27 @@ function addGentleAmbience(mix, duration, preset = 'forest') {
     }
   }
 
-  // Delicate morning birdsong chirps in first half of forest ambience
+  // Distant leaf-rustle / far call texture. Never a pitched sine beep:
+  // the old 2.5–3.5 kHz chirps read as a synthetic metronome in P01–P02.
   if (preset === 'forest' || preset === 'forest_path') {
-    const chirps = [0.85, 2.35, 3.6]
-    for (const ct of chirps) {
-      if (ct >= duration - 1.0) continue
-      const len = Math.floor(0.15 * SR)
-      const base = Math.floor(ct * SR)
+    const rustles = [
+      { t: 0.58, dur: 0.34 },
+      { t: 1.87, dur: 0.28 },
+      { t: 3.21, dur: 0.31 },
+    ]
+    let n1 = 0
+    let n2 = 0
+    for (const rustle of rustles) {
+      if (rustle.t >= duration - 1.0) continue
+      const len = Math.floor(rustle.dur * SR)
+      const base = Math.floor(rustle.t * SR)
       for (let j = 0; j < len && base + j < n; j++) {
         const u = j / len
-        const env = Math.sin(Math.PI * u) * Math.exp(-u * 1.3)
-        const freq = 2480 + 680 * Math.sin(u * Math.PI * 2.1)
-        mix[base + j] += Math.sin(2 * Math.PI * freq * (j / SR)) * env * 0.022
+        const env = Math.sin(Math.PI * u) ** 2 * Math.exp(-u * 1.6)
+        const white = rand() * 2 - 1
+        n1 += 0.11 * (white - n1)
+        n2 += 0.07 * (n1 - n2)
+        mix[base + j] += n2 * env * 0.034
       }
     }
   }

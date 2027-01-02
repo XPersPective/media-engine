@@ -116,8 +116,8 @@ async function run(){
  const browser=await pp.launch({executablePath:chrome,headless:true,args:['--disable-background-networking','--mute-audio']});
  try{
  const page=await browser.newPage(),errors=[];page.on('pageerror',err=>errors.push(err.message));await page.setOfflineMode(true);
- await page.goto(pathToFileURL(film).href+'?still');
- await page.waitForFunction(()=>window.__ready||window.__error,{timeout:20000}).catch(e=>{throw Error(errors.length?errors.join('\n'):e.message)});
+ await page.goto(pathToFileURL(film).href+'?still',{timeout:120000,waitUntil:'load'});
+ await page.waitForFunction(()=>window.__ready||window.__error,{timeout:90000}).catch(e=>{throw Error(errors.length?errors.join('\n'):e.message)});
  const [plan,n,fps,w,h,err]=await page.evaluate(()=>[window.PREVIZ,window.__NDRAW,window.__fps,document.querySelector('#c').width,document.querySelector('#c').height,window.__error]);
  assert(!err,err);validate(plan);assert.deepEqual([plan.frames,plan.fps,plan.width,plan.height],[n,fps,w,h]);
  const save=(f,data)=>fs.writeFileSync(path.join(dest,f),data);
