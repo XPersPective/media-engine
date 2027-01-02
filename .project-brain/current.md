@@ -1,4 +1,7 @@
 # Current Architecture
+
+**ÜRETİM DURDU** · 2027-01-02 kullanıcı talimatı. Yeni açık talimat olmadan üretimi veya otomasyonu başlatma. Devir ve kanıtlar için tasks/PB-004.md içindeki DEVİR bölümünü oku.
+
 ## Runtime
 - Windows Node 24.7 (Node >=22.13), SQLite WAL, Chrome, FFmpeg, optional Blender and Edge TTS. `npm ci`, `npm start`, `npm run studio`, `npm test`, `npm run shortcut`.
 ## Map

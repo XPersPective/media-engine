@@ -1,12 +1,12 @@
 {
   "protocol": 1,
-  "next": "v16s user correction: common three levels of scale, location, palette and brush continuity. Reuse forest behind cottage. Shared wolf/girl projection and door clearance. Compare contact sheets before encoding.",
-  "failing": "v16r 901 substeps and 12 stills passed reach tests. Separate cottage biome and inconsistent animal scales. User wants all roles considered.",
-  "dirty": "",
+  "next": "STOPPED by user. Read DEVİR in PB-004. No production or automation restart without new user instruction.",
+  "failing": "v16t interrupted after P02. No complete film or final verification.",
+  "dirty": "exp-v16t-wip source checkpoint, partial outputs local only",
   "strategy": "",
-  "attempt": "2b7dffaa836bdcf0",
+  "attempt": "3decfeb735931dc8",
   "repeats": 1,
-  "contract": "b9ba174fe0505f4c",
+  "contract": "d3b7c4969f3a254b",
   "usage": {
     "checks": 6,
     "seconds": 321.236

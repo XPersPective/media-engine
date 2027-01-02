@@ -627,45 +627,8 @@ function cottageGroundY(wx) {
 
 function buildCottageLayers() {
   const layers = [];
-  const palDusk = {
-    trunk: '#1e1a17', deep: '#101c18', mid: '#16251e', lit: '#24382a', rim: '#57683f', needle: '#1a2c22',
-  };
-
-  // ---- uzak çamlar (p=0.12) ----
-  {
-    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 0.12);
-    const c = L.c, X = (wx) => wx - L.ox;
-    for (let i = 0; i < 22; i++) {
-      const wx = L.ox + 20 + i * 92 + (i % 4) * 25;
-      paintPine(c, X(wx), 396 + (i % 3) * 6, 120 + (i % 5) * 40, 62 + (i % 3) * 18, 8000 + i * 13, {
-        trunk: '#1a1e24', deep: '#101720', mid: '#16202a', lit: '#24313a', rim: '#4a525e', needle: '#182430',
-      });
-    }
-    const floor = [[X(L.ox), 720]];
-    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 60) floor.push([X(wx), 402 + Math.sin(wx * 0.006 + 2) * 7]);
-    floor.push([X(L.ox + L.cv.width), 720]);
-    Cinema.paint.mass(c, floor, '#182430', { seed: 8100, lightDir: LD, inkWidth: 0, hatchAlpha: 0.1, hatchGap: 12 });
-    layers.push(L);
-  }
-
-  // ---- teras ağaçları / tepe (p=0.45) ----
-  {
-    const L = makeLayer(COTTAGE_CAM.min, COTTAGE_CAM.max, 0.45);
-    const c = L.c, X = (wx) => wx - L.ox;
-    const floor = [[X(L.ox), 720]];
-    for (let wx = L.ox; wx <= L.ox + L.cv.width; wx += 48) floor.push([X(wx), 442 + Math.sin(wx * 0.0055 + 0.7) * 12]);
-    floor.push([X(L.ox + L.cv.width), 720]);
-    Cinema.paint.mass(c, floor, '#243630', { seed: 8200, lightDir: LD, inkWidth: 0, hatchAlpha: 0.12, hatchGap: 10 });
-    for (let i = 0; i < 12; i++) {
-      const wx = L.ox + 40 + i * 170 + (i % 3) * 40;
-      paintOak(c, X(wx), 440 + (i % 3) * 6, 250 + (i % 4) * 60, 170 + (i % 3) * 40, 8300 + i * 31, palDusk);
-    }
-    for (let i = 0; i < 20; i++) {
-      const wx = L.ox + 40 + i * 100;
-      paintFoliage(c, X(wx), 440 + (i % 3) * 7, 36 + (i % 3) * 14, 22 + (i % 2) * 10, 8400 + i * 19, palDusk, 0.6);
-    }
-    layers.push(L);
-  }
+  // The clearing shares the ridge, conifers and oak line of the path.
+  layers.push(...FOREST_LAYERS.slice(0, 3));
 
   // ---- ana katman: zemin, kulübe, beş taş basamak (p=1.0) ----
   {
@@ -1077,7 +1040,12 @@ const GRANDMA_BASE = {
   lightDir: LD, rimColor: '#ffda98', seed: 336,
 };
 
-const wolfCloseGround = (wx) => 478;
+// Design units measured from neutral poses (sole to hood / paw to ear).
+// Project both figures through the same shot scale, never resize one for emphasis.
+const CAST = { girl: 174, wolf: 88, grandma: 191, doorway: 140 / 0.62 };
+const wolfScale = girlScale => girlScale * CAST.wolf / 116;
+const wolfPathY = wx => forestGroundY(wx) - 16;
+const wolfCloseGround = (wx) => 519;
 const girlCloseGround = (wx) => 536;
 const porchGround = (wx) => 430;
 
@@ -1333,10 +1301,10 @@ window.__drawFrame = function (f) {
     paintForegroundTrunk(ctx, 1588, forestGroundY(1588) + 4, 430, 62, 2400);
     ctx.restore();
     const wGait = Cinema.gaitQuadruped({
-      worldX: wolfWX, originX: 1580, groundY: forestGroundY,
-      facing: -1, scale: 1.16, moving: wolfMove,
+      worldX: wolfWX, originX: 1580, groundY: wolfPathY,
+      facing: -1, scale: wolfScale(1.02), moving: wolfMove,
     });
-    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 232 }, camX, wolfAlpha);
+    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 231 }, camX, wolfAlpha);
     ctx.save();
     ctx.translate(-camX, 0);
     const gGait = Cinema.gaitBiped({
@@ -1371,8 +1339,8 @@ window.__drawFrame = function (f) {
     sunShafts(ctx, t, 'rgba(255,238,176,0.15)', 0.8);
     const vis = lineViseme('L1', t);
     const wGait = Cinema.gaitQuadruped({
-      worldX: 1742, originX: 1742, groundY: wolfCloseGround,
-      facing: -1, scale: 1.98, moving: 0,
+      worldX: 1660, originX: 1660, groundY: wolfCloseGround,
+      facing: -1, scale: wolfScale(1.88), moving: 0,
     });
     drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, viseme: vis, seed: 231 }, camX, 1);
     // Subtle foreground framing foliage kept clear of the girl's body, basket, and feet
@@ -1384,7 +1352,7 @@ window.__drawFrame = function (f) {
     ctx.save();
     ctx.globalAlpha *= 1.0;
     const gClose = Cinema.gaitBiped({
-      worldX: 268, originX: 268, groundY: 538,
+      worldX: 330, originX: 330, groundY: 538,
       facing: 1, scale: 1.88, legLen: 84, moving: 0,
     });
     Cinema.drawHuman(ctx, gClose, {
@@ -1440,8 +1408,8 @@ window.__drawFrame = function (f) {
     const u = (f - 293) / 52;
     const camX = lerp(545, 900, u);
     const zoom = lerp(1.24, 1.14, u);
-    const girlWX = lerp(1230, 1760, u);
-    const wolfWX = 1120;
+    const girlWX = lerp(1212, 1760, u);
+    const wolfWX = 1462;
     // altın saat: planın sonuna doğru gece yürüyüşü (akşam olunca) sıcaklaşır
     const dusk = easeIO(u);
 
@@ -1458,16 +1426,16 @@ window.__drawFrame = function (f) {
     ctx.save();
     ctx.translate(-camX, 0);
     const wGait = Cinema.gaitQuadruped({
-      worldX: wolfWX, originX: wolfWX, groundY: forestGroundY,
-      facing: 1, scale: 1.04, moving: 0,
+      worldX: wolfWX, originX: wolfWX, groundY: wolfPathY,
+      facing: -1, scale: wolfScale(1.02), moving: 0,
     });
     ctx.restore();
     // Solid wolf stays behind in the forest as camera pans right — NO ghost fade!
-    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 233 }, camX, 1.0);
+    drawWolfRig(ctx, wGait, { ...WOLF_BASE, t, seed: 231 }, camX, 1.0);
     ctx.save();
     ctx.translate(-camX, 0);
     const gGait = Cinema.gaitBiped({
-      worldX: girlWX, originX: 1230, groundY: forestGroundY,
+      worldX: girlWX, originX: 1212, groundY: forestGroundY,
       facing: 1, scale: 1.02, legLen: 84, moving: 1,
     });
     Cinema.drawHuman(ctx, gGait, { ...GIRL_BASE, t, smile: 0.20, browMood: 0.22, gazeX: 0.45, rimColor: '#ffd9a0' });
@@ -1502,8 +1470,22 @@ window.__drawFrame = function (f) {
     ctx.scale(zoom, zoom);
     ctx.translate(-W / 2, -H / 2);
     COTTAGE_LAYERS.forEach((L, i) => {
-      if (i === 0) mistBand(ctx, 300, 500, 'rgba(214,178,150,0.22)', 0.85);
-      layerDraw(ctx, L, camX, 0);
+      if (i < 3) {
+        layerDraw(ctx, L, camX + 400, 0);
+      } else {
+        if (i === 3) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'multiply';
+          const dusk = ctx.createLinearGradient(0, 0, 0, H);
+          dusk.addColorStop(0, '#eed1cb');
+          dusk.addColorStop(0.74, '#a69daf');
+          ctx.fillStyle = dusk;
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+          mistBand(ctx, 300, 500, 'rgba(214,178,150,0.16)', 0.85);
+        }
+        layerDraw(ctx, L, camX, 0);
+      }
     });
     // fener + pencere ışığı (yumuşak sıcak halo, duvarı yıkamaz)
     ctx.save();
@@ -1552,7 +1534,7 @@ window.__drawFrame = function (f) {
     const grVis = lineViseme('L3', t);
     const grGait = Cinema.gaitBiped({
       worldX: 1140, originX: 1140, groundY: () => 444,
-      facing: -1, scale: 0.68, legLen: 82, moving: 0,
+      facing: -1, scale: 0.62 * CAST.grandma / CAST.girl, legLen: 82, moving: 0,
     });
     Cinema.drawHuman(ctx, grGait, {
       ...GRANDMA_BASE, t, gesture: 'welcome', gestureAmt: welcome, viseme: grVis,
@@ -1619,7 +1601,12 @@ window.PREVIZ = {
     { id: 'orman', title: 'Sabah Orman Patikası', role: 'setting', prompt: 'Misty four-plane morning pine and oak forest, warm golden sunbeams, curving dirt path, red poppies, mossy undergrowth, blurred foreground branches.' },
     { id: 'kulube', title: 'Alacakaranlık Kulübesi', role: 'setting', prompt: 'Twilight timber cottage clearing, mossy stepping stones, glowing mullioned window, hanging amber lantern, indigo sky with low afterglow.' },
   ],
-  "continuityLedger": [{"id": "sepet", "unit": "referans", "reference": "Özgün çizimde sepetin kendi genişliği", "byShot": [{"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}]}, {"id": "baslik", "unit": "referans", "reference": "Kırmızı başlığın özgün eni", "byShot": [{"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}]}],
+  "continuityLedger": [
+    ...Object.entries(CAST).map(([id, size]) => ({
+      id, unit: 'design', reference: 'Sahne tasarımı, zeminden başlık, kulak, baş veya kapı üstüne yükseklik',
+      byShot: Array.from({length: 6}, () => ({size, state: 'sabit ölçü'})),
+    })),
+    {"id": "sepet", "unit": "referans", "reference": "Özgün çizimde sepetin kendi genişliği", "byShot": [{"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}, {"size": 1, "state": "sağlam"}]}, {"id": "baslik", "unit": "referans", "reference": "Kırmızı başlığın özgün eni", "byShot": [{"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}, {"size": 1, "state": "takılı"}]}],
   shots: [
     {
       id: 'P01', start: 0, hero: 42, end: 82,
@@ -1671,7 +1658,7 @@ window.PREVIZ = {
       intent: 'Kızın korkusuzca yoluna devam edip günün alacakaranlığa evrilişini göstermek.',
       light: 'Altın saat: aynı ana ışık yönü, sıcak amber tonlar, arkadaki kurt gölgede kalıyor.',
       image: 'Wide golden path: the wolf stands silently behind in the left shadows while Little Red strides right past him toward the glowing horizon.',
-      motion: 'Sağa takip + hafif pull-back; düzlemler farklı hızda kayar, kurt uzaklaşır ve saydamlaşır.',
+      motion: 'Sağa takip + hafif pull-back; düzlemler farklı hızda kayar, kız öndeki şeritten geçerken kurt geride kalır.',
       continuity: 'Sabah paletini alacakaranlığa bağlar; ana ışık yönü değişmez.',
       camera: { scale: 'Wide', angle: 'Eye level', move: 'Track right with a slight pull-back', focus: 'İlerleyen kız ve geride kalan kurt', lensMm: 40 },
       refs: ['kiz', 'kurt', 'orman'],
