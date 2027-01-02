@@ -1,14 +1,14 @@
 {
   "protocol": 1,
-  "next": "v16o: bridge P05 dusk into P06, vary seeded branch lengths, density and silhouette. Review light on porch. Retest all 432 frames, no threshold changes.",
-  "failing": "v16n: tone 5.084 < 5.8 and light difference 55.722 > 50. Staging jumps at cuts. Blind reports in Notes.",
-  "dirty": "v16n experimental checkpoint",
+  "next": "v16p: vary seeded bough orientation, spacing and length with same lighting and timing. Compare tonal form against v16o. Then improve P04 refusal gesture, basket grip and P05 passing action, subtitles, and audio ambience. Keep serial reviews.",
+  "failing": "v16o tone 5.056 < 5.8. Film rejected. Light continuity passes but sky changes locally at 345/346. Four critiques recorded.",
+  "dirty": "exp-v16o checkpoint",
   "strategy": "",
-  "attempt": "9a7236147cf45890",
+  "attempt": "3c46c55cf6437973",
   "repeats": 1,
-  "contract": "fe947cedcd439dab",
+  "contract": "1465a6ac13b830b4",
   "usage": {
-    "checks": 3,
-    "seconds": 182.967
+    "checks": 4,
+    "seconds": 240.906
   }
 }

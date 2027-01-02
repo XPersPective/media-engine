@@ -602,6 +602,8 @@ function buildForestLayers() {
 
 // ---------- ALACAKANARLIK KULÜBE MEYDANI (P06) ----------
 const COTTAGE_CAM = { min: 300, max: 560 };
+// World coordinates shared by the painted fixtures, reflected light and camera.
+const HOUSE = { x: 1220, y: 432, door: -108, lantern: -170, window: 92 };
 // Beş taş basamağın merkezleri dünya koordinatında; zemin eğrisi bunların
 // ÜZERİNDEN geçer, ayaklar taşın üst yüzeyine oturur.
 const COTTAGE_STONES = [[520, 508], [646, 490], [764, 472], [876, 455], [982, 442]];
@@ -689,7 +691,7 @@ function buildCottageLayers() {
     }
 
     // ---- kulübe (sağda, teras üstünde): okunur ahşap ev, oval leke değil ----
-    const cx = 1240, cy = 432;
+    const cx = X(HOUSE.x), cy = HOUSE.y;
     // bacadan yükselen duman
     c.save();
     for (let i = 0; i < 7; i++) {
@@ -774,7 +776,7 @@ function buildCottageLayers() {
         c.restore();
       }
     }
-    const wxw = cx + 92, wy = cy - 124;
+    const wxw = cx + HOUSE.window, wy = cy - 124;
     Cinema.paint.mass(c, [
       [wxw - 40, wy - 34], [wxw + 40, wy - 34], [wxw + 40, wy + 30], [wxw - 40, wy + 30],
     ], '#ffc978', { seed: 8530, inkWidth: 2.6, inkColor: '#241812', hatchAlpha: 0 });
@@ -786,7 +788,7 @@ function buildCottageLayers() {
     c.stroke();
     c.restore();
     // kapı (açık, sıcak iç mekân)
-    const dx = cx - 108;
+    const dx = cx + HOUSE.door;
     Cinema.paint.mass(c, [
       [dx - 46, cy + 6], [dx - 46, cy - 118], [dx, cy - 146], [dx + 46, cy - 118], [dx + 46, cy + 6],
     ], '#e6a25c', { seed: 8540, inkWidth: 3.2, inkColor: '#2a1b13', hatchAlpha: 0 });
@@ -804,7 +806,7 @@ function buildCottageLayers() {
       [cx - 250, cy + 4], [cx + 30, cy + 4], [cx + 40, cy + 40], [cx - 262, cy + 40],
     ], '#463126', { seed: 8570, inkWidth: 1.3, inkAlpha: 0.5, hatchAlpha: 0.24 });
     // fener (sol üstte → ana ışık yönü korunur)
-    const lx = dx - 62, ly = cy - 108;
+    const lx = cx + HOUSE.lantern, ly = cy - 108;
     c.save();
     c.strokeStyle = '#1d1714'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(lx, cy - 150); c.lineTo(lx, ly - 12); c.stroke();
@@ -953,8 +955,8 @@ function drawSky(ctx, t, dusk, twilight) {
     g.addColorStop(0.80, '#d0946a');
     g.addColorStop(1, '#e0a474');
   } else {
-    const a = mix('#cddcc2', '#e2c894', dusk);
-    const b = mix('#a8c0a1', '#c9a978', dusk);
+    const a = mix(mix('#cddcc2', '#e2c894', dusk), '#795957', smoothstep(0.25, 1, dusk));
+    const b = mix(mix('#a8c0a1', '#c9a978', dusk), '#bd835e', smoothstep(0.3, 1, dusk));
     const c = mix('#7b9a7b', '#8d7a52', dusk);
     g = ctx.createLinearGradient(0, 0, 0, H * 0.82);
     g.addColorStop(0, a);
@@ -964,7 +966,7 @@ function drawSky(ctx, t, dusk, twilight) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
   {
-    const Rsky = rng(twilight ? 77 : dusk > 0.4 ? 78 : 79);
+    const Rsky = rng(twilight ? 77 : 79);
     ctx.save();
     for (let i = 0; i < 70; i++) {
       const sx = Rsky() * W, sy = Rsky() * H * 0.72;
@@ -1010,11 +1012,11 @@ function drawSky(ctx, t, dusk, twilight) {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   } else {
-    // sol üstte sabah güneşi
-    const sx = 200 - 0, sy = 116;
+    // Alçalan güneş, kesintisiz renk geçişi
+    const sx = lerp(200, 130, dusk), sy = lerp(116, 180, dusk);
     const rg = ctx.createRadialGradient(sx, sy, 14, sx, sy, 520);
-    rg.addColorStop(0, dusk > 0.5 ? 'rgba(255,214,152,0.66)' : 'rgba(255,247,206,0.72)');
-    rg.addColorStop(0.42, dusk > 0.5 ? 'rgba(246,180,116,0.24)' : 'rgba(243,233,178,0.24)');
+    rg.addColorStop(0, mix('#fff7ce', '#ffd698', dusk) + 'ac');
+    rg.addColorStop(0.42, mix('#f3e9b2', '#f6b474', dusk) + '3d');
     rg.addColorStop(1, 'rgba(243,233,178,0)');
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -1039,7 +1041,7 @@ function goldenWash(ctx, amount) {
   ctx.save();
   ctx.globalCompositeOperation = 'multiply';
   const g2 = ctx.createLinearGradient(0, 0, W, H);
-  g2.addColorStop(0, 'rgba(255,236,196,' + (0.10 + 0.22 * amount) + ')');
+  g2.addColorStop(0, 'rgba(255,236,196,' + (0.32 * amount) + ')');
   g2.addColorStop(1, 'rgba(190,150,120,' + (0.14 * amount) + ')');
   ctx.fillStyle = g2;
   ctx.fillRect(0, 0, W, H);
@@ -1453,7 +1455,7 @@ window.__drawFrame = function (f) {
     const girlWX = lerp(1230, 1760, u);
     const wolfWX = 1120;
     // altın saat: planın sonuna doğru gece yürüyüşü (akşam olunca) sıcaklaşır
-    const dusk = lerp(0.24, 1.0, easeIO(u));
+    const dusk = easeIO(u);
 
     drawSky(ctx, t, dusk, false);
     ctx.save();
@@ -1461,10 +1463,10 @@ window.__drawFrame = function (f) {
     ctx.scale(zoom, zoom);
     ctx.translate(-W / 2, -H / 2);
     FOREST_LAYERS.forEach((L, i) => {
-      if (i === 3) mistBand(ctx, 296, 424, dusk > 0.6 ? 'rgba(236,206,164,0.20)' : 'rgba(230,238,214,0.15)', 0.9);
+      if (i === 3) mistBand(ctx, 296, 424, mix('#e6eed6', '#eccea4', dusk), 0.135 + 0.045 * dusk);
       layerDraw(ctx, L, camX, 0);
     });
-    sunShafts(ctx, t, dusk > 0.6 ? 'rgba(255,206,138,0.20)' : 'rgba(255,238,176,0.17)', 1);
+    sunShafts(ctx, t, mix('#ffeeb0', '#ffce8a', dusk) + '2b', 1 - 0.68 * dusk);
     ctx.save();
     ctx.translate(-camX, 0);
     const wGait = Cinema.gaitQuadruped({
@@ -1484,7 +1486,18 @@ window.__drawFrame = function (f) {
     ctx.restore();
     drawMotes(ctx, t, 22, '#ffdca6', 0.36, 105);
     ctx.restore();
-    goldenWash(ctx, dusk);
+    // The low sun passes behind the canopy. Cool shade reaches the path first.
+    goldenWash(ctx, 0.43 * dusk);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = smoothstep(0, 1, dusk);
+    const shade = ctx.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, '#f1d9d8');
+    shade.addColorStop(0.75, '#b9afbe');
+    shade.addColorStop(1, '#9793a4');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
     Cinema.paint.grade(ctx, W, H, { paperAlpha: 0.30, vignette: 0.34, scopeBar: 28, frame: f });
 
   } else {
@@ -1507,14 +1520,14 @@ window.__drawFrame = function (f) {
     // fener + pencere ışığı (yumuşak sıcak halo, duvarı yıkamaz)
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
-    const lx = 1070 - camX, ly = 324;
+    const lx = HOUSE.x + HOUSE.lantern - camX, ly = HOUSE.y - 108;
     const lg = ctx.createRadialGradient(lx, ly, 8, lx, ly, 260);
     lg.addColorStop(0, 'rgba(255,216,138,' + (0.42 * lantern) + ')');
     lg.addColorStop(0.4, 'rgba(255,168,78,' + (0.14 * lantern) + ')');
     lg.addColorStop(1, 'rgba(255,150,60,0)');
     ctx.fillStyle = lg;
     ctx.fillRect(0, 0, W, H);
-    const wgx = 1332 - camX, wgy = 308;
+    const wgx = HOUSE.x + HOUSE.window - camX, wgy = HOUSE.y - 124;
     const wg = ctx.createRadialGradient(wgx, wgy, 8, wgx, wgy, 180);
     wg.addColorStop(0, 'rgba(255,204,116,' + (0.32 * lantern) + ')');
     wg.addColorStop(1, 'rgba(255,170,90,0)');
@@ -1523,6 +1536,29 @@ window.__drawFrame = function (f) {
     ctx.restore();
     ctx.save();
     ctx.translate(-camX, 0);
+    // Doorway spill narrows at the sill and spreads across the boards.
+    const doorX = HOUSE.x + HOUSE.door;
+    ctx.save();
+    ctx.translate(doorX, HOUSE.y + 4);
+    ctx.beginPath();
+    ctx.moveTo(-46, 0); ctx.lineTo(46, 0);
+    ctx.lineTo(86, 36); ctx.lineTo(-98, 36); ctx.closePath();
+    ctx.clip();
+    const spill = ctx.createLinearGradient(0, 0, 0, 36);
+    spill.addColorStop(0, 'rgba(255,191,107,0.72)');
+    spill.addColorStop(0.55, 'rgba(252,160,74,0.36)');
+    spill.addColorStop(1, 'rgba(244,149,72,0.04)');
+    ctx.fillStyle = spill;
+    ctx.fillRect(-98, 0, 184, 36);
+    // Foot of the stationary figure lies to the right of the doorway centre.
+    const penumbra = ctx.createLinearGradient(28, 8, 40, 36);
+    penumbra.addColorStop(0, 'rgba(42,24,26,0.62)');
+    penumbra.addColorStop(1, 'rgba(42,24,26,0)');
+    ctx.fillStyle = penumbra;
+    ctx.beginPath();
+    ctx.moveTo(13, 8); ctx.lineTo(34, 8); ctx.lineTo(68, 36); ctx.lineTo(20, 36);
+    ctx.fill();
+    ctx.restore();
     // anneanne: sundurmada, kolları açık
     const welcome = smoothstep(0.14, 0.52, u);
     const grVis = lineViseme('L3', t);

@@ -124,3 +124,13 @@ P01 ve P06 uçları tasarlanmış açılma ve kararma aralıklarına denk geliyo
 3 beceri · 38 yerel inceleme dosyası
 
 [algorithmic-art](https://github.com/anthropics/skills/blob/719bc4d770751e89b8937629f83a2f87bcdef070/skills/algorithmic-art/SKILL.md) · [canvas-design](https://github.com/anthropics/skills/blob/719bc4d770751e89b8937629f83a2f87bcdef070/skills/canvas-design/SKILL.md) · [slack-gif-creator](https://github.com/anthropics/skills/blob/719bc4d770751e89b8937629f83a2f87bcdef070/skills/slack-gif-creator/SKILL.md)
+
+## Ek ışık deneyi · exp-v16o
+
+[RobLe3 aydınlatma becerisi](https://github.com/roble3/cc-blender-skill/blob/a2634b588e80265e796aa53f8ab178d75105c2af/plugin/skills/blender-lighting/SKILL.md) içindeki sahnede görünen ışık kaynağı ile dolgu dengesi Canvas denemesine uyarlandı. [Patch stilize görüntü becerisi](https://github.com/patch-gg/cloud-blender-skills/blob/d659b96ee43518693ec3e2ea5062211da43720b9/skills/blender-stylized-npr/SKILL.md) malzeme, ışık ve kontur ayrımında değerlendirildi. Blender komutları, sabit ışık güçleri ve toon eşikleri taşınmadı. Bu iki dosya önceki 85 girişin dışındadır.
+
+[Pixar renk planı](https://www.youtube.com/watch?v=4BHGUk3R-Rk) ile [Insider aydınlatma](https://www.youtube.com/watch?v=bcT0w8jEESw) açıklamalarından yararlanıldı. Videoların tamamı izlenmedi. Deneyde karakter ve sahne kopyalanmadı. P05 boyunca gün ışığı azaldı, sabit gökyüzü desenlerinin renkleri değişti. P06’da kapıdan zemine ışık ve durmakta olan figürden gölge düştü. Fener ve pencere haleleri dekorla aynı koordinata alındı. Karşılaştırma tek bir efektin katkısını ayırmaz, aydınlatma değişikliklerinin toplamını ölçer.
+
+V16n ve v16o aynı ses ve çizim geometrisiyle 432 kare üretildi. 96×48 RGB örneklerinde 345 ve 346. kareler arası ortalama renk uzaklığı 58,145’ten 2,676’ya, P05 ve P06 ana karelerinde 53,114’ten 21,982’ye indi. Ayrı kalite kapısının 24 örnek üzerinden hesapladığı en büyük plan farkı 55,722’den 47,784’e indi. P05 sonundaki kızıl gökyüzü P06 başında hâlâ açılıyor. Genel değerler bunu saklıyor. İç ton 5,084’ten 5,056’ya geriledi, 5,8 eşiği korunuyor. Film reddedildi.
+
+[Alpha-Blitz kaynak dosyasındaki](https://github.com/Alpha-Blitz/Procedural-Tree-Generator/blob/cc370a83260a3432a37b563823918cc677124843/sketch.js) dal uzunluğu ve açı çeşitliliği ayrı bir A/B deneyi için ayrıldı. Kaynak çalıştırılmadı. Zaman boyunca sabit kalan tohumlar yerel uygulamanın gereğidir.
