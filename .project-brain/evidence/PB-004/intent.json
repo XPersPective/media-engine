@@ -1,8 +1,8 @@
 {
-  "contract": "dc7ef7a47aa28b35",
-  "epoch": "070942e85ff66337",
+  "contract": "b9ba174fe0505f4c",
+  "epoch": "c4946145753db49f",
   "independent": false,
   "intent": "bbb778bc1e6b74be",
-  "note": "v16p current forest comparison, same 4 checks and rejection thresholds as v16o",
+  "note": "Same gates applied to v16q. User requests access to individual shots and full video.",
   "protocol": 1
 }

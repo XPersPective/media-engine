@@ -1433,13 +1433,17 @@ window.__drawFrame = function (f) {
     ctx.save();
     ctx.translate(-camX, 0);
     const vis = lineViseme('L2', t);
+    const glance = smoothstep(0, 0.14, u) - smoothstep(0.15, 0.32, u);
+    const resolve = smoothstep(0.18, 0.38, u) - smoothstep(0.76, 1, u);
     const gGait = Cinema.gaitBiped({
       worldX: 1095, originX: 1095, groundY: girlCloseGround,
       facing: 1, scale: 2.08, legLen: 84, moving: 0,
     });
+    gGait.headPitch = (gGait.headPitch || 0) + 0.13 * glance - 0.06 * resolve;
     Cinema.drawHuman(ctx, gGait, {
-      ...GIRL_BASE, t, basket: true, viseme: vis,
-      smile: 0.18, browMood: 0.24, gazeX: 0.55, gazeY: -0.02,
+      ...GIRL_BASE, t, basket: true, viseme: vis, basketLift: resolve,
+      smile: 0.18 - 0.12 * resolve, browMood: 0.24 + 0.23 * resolve,
+      gazeX: 0.55 - 0.41 * glance, gazeY: -0.02 + 0.85 * glance,
       rimColor: '#ffd98a',
     });
     ctx.restore();

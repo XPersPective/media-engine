@@ -1180,6 +1180,7 @@
       boots = '#4b2d1f',
       socks = '#ede4d2',
       basket = false,
+      basketLift = 0,
       lantern = false,
       viseme = null,
       smile = 0.28,
@@ -1268,7 +1269,7 @@
         bend = mixN(bend, 0.85 * f, gestureAmt);
       } else if (basket && isNear) {
         a1 = PI * 0.5 - 0.14 * f;
-        bend = 0.95 * f;
+        bend = (0.95 + 0.35 * clamp01(basketLift)) * f;
       }
 
       const elbow = [sh[0] + Math.cos(a1) * upperL, sh[1] + Math.sin(a1) * upperL];
@@ -1295,11 +1296,29 @@
       if (basket && isNear) {
         const swing = Math.sin(t * 3.8) * 0.07 * (gait.moving ?? 0) + (gait.cloakDrag || 0) * 0.08 * -f;
         ctx.save();
-        ctx.translate(wrist[0], wrist[1] + 2 * sc);
+        // Pivot at the grip so the handle cannot slip through the hand.
+        ctx.translate(wrist[0] + 4 * f * sc, wrist[1] + 2 * sc);
         ctx.rotate(swing);
+        ctx.translate(0, 3 * sc);
         // Handle
         ctx.strokeStyle = '#6f4624'; ctx.lineWidth = 2.6 * sc;
         ctx.beginPath(); ctx.arc(0, 8 * sc, 11 * sc, PI, TAU); ctx.stroke();
+        // Fingers curl over the handle, the palm stays behind it.
+        ctx.save();
+        ctx.translate(0, -3 * sc);
+        ctx.rotate(-swing);
+        ctx.scale(f * sc, sc);
+        for (let finger = 0; finger < 4; finger++) {
+          const x = -2.7 + finger * 1.8;
+          ctx.beginPath();
+          ctx.ellipse(x, -0.28, 1.06, 2.65 - Math.abs(finger - 1) * 0.32, -0.13, 0, TAU);
+          ctx.fillStyle = skin;
+          ctx.fill();
+          ctx.strokeStyle = colorMix(skin, '#653526', 0.60);
+          ctx.lineWidth = 0.38;
+          ctx.stroke();
+        }
+        ctx.restore();
         // Warm bread loaf peeking out
         paintMass(ctx, [[-11 * sc, 10 * sc], [-5 * sc, 3 * sc], [6 * sc, 3 * sc], [11 * sc, 10 * sc]], '#e3a858', { seed: sd + 6, inkWidth: 1.1 });
         // Woven wicker basket body
