@@ -171,3 +171,12 @@ CharAI tek başına öncelik değil: v12 karesi hâlâ kukla. İskelet (Rigby2D)
 - GitHub HTML görünümü yıldızları 0 gösterdi; sayılar API’den.  
 - Hiçbir depoyu bu makinede klonlayıp kare üretmedim; kalite kazancı README + mevcut v12 kare karşılaştırmasına dayanır.  
 - Blendi 1.5M stroke kaynak kodu (`patch.gg/blendi/oil-paint`) ayrıca doğrulanmadı.
+
+---
+
+## 7. 2027-01-02 ek tarama (güncel teknik & kör eleştiri döngüsü)
+
+- **`NM512/kuwahara-filter-js`** (standalone JS Kuwahara): R3F bağımlılığı olmadan Three.js / Canvas2D sonrası hafif yağlıboya yumuşatma geçişi referansı.
+- **Normal-bending foliage cards (`threejsresources.com`)**: Çapraz çam kartlarında düz kart ışığı yerine tepe merkezinden dışarı bükülen vertex normalleri; `three_stage.html` `makeForestTree` için sonraki deney adayı.
+- **2-kemik IK + sinüs adım kavisi**: `Cinema.gaitQuadruped` mevcut; görsel kalite darboğazı matematikte değil, tek parça organik kurt silueti ve yönlü kürk fırçasında (`v16f–v16h` kör eleştiri bulgusu).
+- **Kör eleştiri puan tabanı (`PB-004`):** `v16f-stills` **3.30 / 10** → `v16g-stills` **4.00 / 10** → `v16h-stills` **3.75 / 10** (`character_scale` ve `character_stance` dahil).

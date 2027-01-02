@@ -1360,26 +1360,20 @@
     ];
     paintMass(ctx, hairTop, hair, { seed: seed + 36, lightDir, inkWidth: 1.2, hatchAlpha: 0.18 });
 
-    // Softly draped fairytale cloth hood hugging the head (no oversized helmet bulge)
+    // Continuous unified hood silhouette hugging the brow and connecting cleanly into the cape collar (no dark notch)
     if (hood) {
       const hoodPts = [
-        [-17 * f * sc, 12 * sc], [-21 * f * sc, 0 * sc], [-21 * f * sc, -12 * sc],
-        [-13 * f * sc, -22 * sc], [-1 * f * sc, -25 * sc], [10 * f * sc, -21 * sc],
-        [14 * f * sc, -13 * sc], [11 * f * sc, -9 * sc], [3 * f * sc, -14 * sc],
-        [-7 * f * sc, -11 * sc], [-12 * f * sc, 4 * sc], [-5 * f * sc, 13 * sc],
-        [-13 * f * sc, 16 * sc],
+        [-16 * f * sc, 13 * sc], [-20 * f * sc, 1 * sc], [-20 * f * sc, -13 * sc],
+        [-12 * f * sc, -23 * sc], [0 * f * sc, -25 * sc], [11 * f * sc, -20 * sc],
+        [15 * f * sc, -11 * sc], [13 * f * sc, -6 * sc], [4 * f * sc, -13 * sc],
+        [-6 * f * sc, -10 * sc], [-10 * f * sc, 3 * sc], [-4 * f * sc, 12 * sc],
+        [-12 * f * sc, 16 * sc],
       ];
-      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor: null, hatchAlpha: 0.14, inkWidth: 0.9, inkAlpha: 0.5, corner: 1.9 });
+      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor: null, hatchAlpha: 0.10, inkWidth: 0.85, inkAlpha: 0.45, corner: 2.2 });
       paintMass(ctx, [
-        [-13 * f * sc, 7 * sc], [-16 * f * sc, -5 * sc], [-7 * f * sc, -16 * sc],
-        [3 * f * sc, -13 * sc], [-2 * f * sc, 0 * sc], [-9 * f * sc, 10 * sc],
-      ], colorMix(hood, '#4a0c12', 0.28), { seed: seed + 37, lightDir, inkWidth: 0, hatchAlpha: 0.08, corner: 1.7 });
-      dryBrush(ctx, [
-        [-15 * f * sc, -7 * sc], [-6 * f * sc, -18 * sc], [6 * f * sc, -15 * sc],
-      ], colorMix(hood, '#f0c8b0', 0.18), 2.8 * sc, { seed: seed + 46, alpha: 0.22, bristles: 3 });
-      dryBrush(ctx, [
-        [-17 * f * sc, 3 * sc], [-18 * f * sc, -9 * sc], [-10 * f * sc, -20 * sc],
-      ], colorMix(hood, '#3a0c10', 0.36), 3.0 * sc, { seed: seed + 47, alpha: 0.26, bristles: 3 });
+        [-12 * f * sc, 6 * sc], [-15 * f * sc, -5 * sc], [-6 * f * sc, -15 * sc],
+        [3 * f * sc, -12 * sc], [-2 * f * sc, 0 * sc], [-8 * f * sc, 9 * sc],
+      ], colorMix(hood, '#4a0c12', 0.24), { seed: seed + 37, lightDir, inkWidth: 0, hatchAlpha: 0.06, corner: 1.9 });
     }
     ctx.restore();
 
@@ -1540,12 +1534,13 @@
       [hx - 20 * f * sc, hy + 8 * sc + sw * 0.28],
       [hx - 8 * f * sc, hy + 2 * sc],
     ], darkCoat, { seed: seed + 10, lightDir, hatchAlpha: 0.10, corner: 2.0 });
+    // Soft tapered tail tip blended smoothly into coat (no oval sticker pill)
     paintMass(ctx, [
-      [hx - 50 * f * sc, hy + 10 * sc + sw * 0.78],
-      [hx - 70 * f * sc, hy + 15 * sc + sw],
-      [hx - 60 * f * sc, hy + 23 * sc + sw],
-      [hx - 46 * f * sc, hy + 17 * sc + sw * 0.72],
-    ], colorMix(color, '#6e7886', 0.35), { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 2.2 });
+      [hx - 54 * f * sc, hy + 11 * sc + sw * 0.78],
+      [hx - 74 * f * sc, hy + 16 * sc + sw],
+      [hx - 64 * f * sc, hy + 22 * sc + sw],
+      [hx - 50 * f * sc, hy + 17 * sc + sw * 0.72],
+    ], colorMix(color, '#222830', 0.22), { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 2.4 });
 
     // One anatomical torso: heavy haunch, tucked loin, deep brisket (no harsh sticker rim).
     paintMass(ctx, [

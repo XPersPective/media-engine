@@ -19,6 +19,18 @@ Bu sürüm v2 "tanım" ile yetinmez: **sayısal, ölçülebilir kurallar** getir
 7. **Doğrulanmamış teslim**: `node scripts/quality-gate.mjs <çıktı>` `VERDICT: PASS` vermeden film "bitti" sayılmaz.
 8. **Kırık artefakt**: teslim edilen `film.html` başka bir klasöre kopyalandığında da çalışmalı (motor betikleri gömülü).
 
+## 0.5. Anatomik ve Mekânsal Oran Anayasası (Tüm Adaptörler & MCP Çağrıları İçin Zorunlu)
+
+Bu kurallar yalnızca `visual-canvas2d` için değil; `visual-charai`, `visual-threejs`, `visual-hybrid`, `visual-blender` ve **gelecekte eklenecek her adaptör** ile MCP üzerinden bağlanan her yapay zekâ için bağlayıcı ana anayasadır. Her adaptör, kendi yerel beceri dosyasına ek olarak bu maddelere uymak zorundadır:
+
+1. **Kafa/gövde oranı (`character_scale`):** Çocuk/masal insan figürleri ~4.5–5.5 kafa boyu aralığında çizilir; kask gibi şişkin başlık veya chibi/bobblehead kafa yasaktır.
+2. **Çocuk/yetişkin oranı:** Çocuk karakter, yetişkin/büyükanne karakterin yaklaşık **%68–78** boyunda olmalıdır; yanında minyatür figür veya eşit boyda kukla olamaz.
+3. **Hayvan/insan oranı:** Orman kurdu gibi dört ayaklı avcılar omuzda insanın bel–göğüs hizasında kalır; dev dinozor/oyuncak boyutunda ya da cüce tilki/sosis görünümünde olamaz.
+4. **Mekân/aktör (kapı & saçak) oranı:** Aktörler kapı kemerinin içinde rahatça sığmalı; kapı yüksekliği yetişkin aktör başının üstünde en az **%20–30** boşluk (headroom) bırakmalı, kafa saçak/çatıya çarpmamalıdır.
+5. **Duruş & ağırlık (`character_stance`):** Ayakta duran karakter dik ve dengeli basar (çömelmiş/bükük diz yok). Yürüyüşte bir ayak yere düz basıp ağırlık taşır, diğer ayak doğal itiş kavisiyle kalkar (90° kaz adımı yok). Her çizme/pati altında zemine oturan yumuşak temas gölgesi bulunur; dev tek parça oval gölge tabağı yasaktır.
+6. **Özne görünürlüğü ve keskinlik:** Ön plan yaprak/sis/prop karakterin gövdesini, sepetini veya ayaklarını kapatamaz; odak karakterler istem dışı `blur()` ile bulanıklaştırılamaz.
+7. **Çift katmanlı skill zorunluluğu:** Her üretim isteği önce bu genel anayasayı (`story-animatic/SKILL.md`), ardından ilgili adaptörün özel talimatlarını birlikte uygular. Teslim öncesi bağımsız bir **kör eleştirmen** tarafından `character_scale`, `character_stance`, `painterly_craft` ve `composition_and_framing` boyutları puanlanır; puan ilerlemesi `.project-brain/` planına işlenir.
+
 ## 1. Zorunlu Motor Yığını ve Hazır Rigler (`engines/canvas2d/`)
 
 Her Canvas 2D filminde şu 4 dosyayı bu sırayla göm:
