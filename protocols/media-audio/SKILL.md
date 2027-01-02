@@ -1,0 +1,22 @@
+---
+name: media-audio
+description: "Konuşma, efekt, ortam, müzik, miks ve sesli görüntü işlemlerinde ortak anayasa ile uygula."
+---
+
+# Ses anayasası
+
+## Kaynak ve dramaturji
+
+Her katmanın görevini, zamanını, kaynak hakkını, dilini ve mekânını belirle. Kullanıcının sesini, metnini, ritmini ve amaçlı sessizliği koru. Ses kimliği ve harici hizmet için izin sınırını doğrula. Eksik malzemeyi uydurma. Sesli olmayan teslimde kanal ekleme.
+
+Konuşmada ad, sayı, vurgu, duygu, telaffuz ve nefes yerlerini denetle. Aynı konuşmacının kimliği ve konumu tutarlı kalsın. Süreye sığmayan metni hece keserek veya anlaşılmaz hızlandırarak çözme. Metni izinle kısalt veya plan süresini düzelt. Dökümü gerçek sözle eşleştir. Değişen konuşmacı ve anlam taşıyan sesler ayırt edilsin.
+
+## Fizik ve miks
+
+- Kaynak büyüklüğü, malzeme, çarpma enerjisi ve mesafeye göre başlangıç, gövde, sönüm ve yankıyı tasarla. Hareket, engel, kamera uzaklığı ve akustik ortamı birlikte izle. Her kesmede oda tonunu kazara sıfırlama. Tekrarlanan olaylarda kimliği bozmadan çeşitlilik sağla.
+- Konuşma, vurgu, efekt, ortam ve varsa müzik için öncelik kur. Maskeleme varsa seviyeyi veya frekans çakışmasını yerel olarak azalt. Arka planın pompalanmasını ve sınırlayıcı distorsiyonunu dinle. Sessiz ve yoğun bölümlerde dinamik farkı koru. Döngülerde birleşme noktasını ve kuyrukları test et.
+- Örnekleme hızı, bit derinliği, kanal sayısı, sıralama, format ve sıkıştırma hedefe uysun. Ara aşamada kayıplı kodlamayı tekrarlama. Dönüşümde süre ve perdeyi koru. Kanal tersliği ve faz iptalini tek kanala indirerek kontrol et.
+
+## Kabul
+
+Teslim ortamının program yüksekliği ve gerçek tepe hedefini baştan seç. Tek bir LUFS değerini her ortama dayatma. Nihai kodlamadan sonra bütün programda entegre LUFS, kısa dönem değişimi ve dBTP ölç. Çok kısa olay veya sessizlikte geçersiz ölçümü belirt, süre, dalga biçimi ve tepeyi incele. Zirve kesilmesi, DC kayması, tık, dip gürültüsü, beklenmedik sessizlik, kopuk kanal ve taşan kuyruğu reddet. Başta, ortada ve sonda senkronu kontrol et. Çözülen dosyayı kulaklık, küçük hoparlör ve mono koşullarında dinle. Dinleyemediğin koşulu açıkça kaydet. Ölçüm tek başına anlaşılabilirlik kanıtı değildir.

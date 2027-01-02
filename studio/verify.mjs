@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-ui-'))
 const out = path.resolve(
   import.meta.dirname,
-  '../.project-brain/evidence/PB-003',
+  '../outputs/exp/studio-verify',
 )
 fs.mkdirSync(out, { recursive: true })
 let calls = 0
@@ -19,15 +19,22 @@ try {
   studio = await startStudio({
     port: 0,
     directory,
-    provider: async (p) => {
+    provider: async (p, prompt) => {
       calls++
       assert.equal(p.provider, 'pool')
       assert.equal(p.freeOnly, true)
       assert.equal(p.attachments.length, 1)
+      const codes = [...prompt.matchAll(/^Receipt (?:protocols\/media-(?:common|audio)|adapters\/audio-foley)\/SKILL\.md ([a-f0-9]{32})$/gm)]
+      assert.equal(codes.length, 3)
       return JSON.stringify({
         text: 'Ses planı hazır.',
         plan: {
           title: 'Deneme',
+          skills: {
+            accepted: true,
+            checks: 'Measure two seconds of decoded WAV and inspect the peaks.',
+            receipts: codes.map(m => m[1]),
+          },
           steps: [
             {
               id: 'audio',

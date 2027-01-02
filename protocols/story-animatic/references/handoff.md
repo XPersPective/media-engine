@@ -28,8 +28,8 @@ Zorunlu alanlar şunlardır.
 Kendi oluşturduğun güvenilir, yerel HTML ile çalış. Mevcut paketin üzerine yazma. Çıktı dizininin henüz oluşturulmamış olması gerekir. Komutları bu skill klasöründen çalıştır.
 
 ```sh
-node scripts/export.cjs film.html teslim-kareler
-node scripts/export.cjs film.html teslim-video --video
+node adapters/visual-canvas2d/export.cjs film.html --skills=onay.json teslim-kareler
+node adapters/visual-canvas2d/export.cjs film.html --skills=onay.json teslim-video --video
 ```
 
 İlk komut yalnız kare ve plan paketi çıkarır. İkincisi aynı dosyalara ek olarak her plan için sessiz H.264 guide.mp4 ve birleşik film.mp4 üretir. Dışa aktarıcı tarayıcıyı ağsız çalıştırır. Video üretimini ayrı süreçte tut. Kullanıcı yalnız izlemek istiyorsa dışa aktarım beklemeden HTML'yi aç.

@@ -32,6 +32,8 @@ function freezeShot(shot, time, duration) {
 }
 
 export async function execute(_op, params, ctx) {
+  const { requireWorker } = await import('../../core/engine.mjs')
+  requireWorker(ctx, 'visual-blender', _op, params)
   const settings = await renderSettings(params)
   const { cfg, width, height, frames, format, at } = settings
   return withFrameDirectory(ctx, async (directory) => {
@@ -78,8 +80,9 @@ export async function execute(_op, params, ctx) {
         sceneFile,
         actorFrames,
         blenderFrames,
+        '--skills=-',
       ],
-      ctx,
+      { ...ctx, input: JSON.stringify(ctx.exportGrant) },
     )
     return saveRender(settings, path.join(blenderFrames, 'b_%04d.jpg'), ctx, 1)
   })

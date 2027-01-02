@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { z } from 'zod'
 import { zodToJsonSchema } from 'zod-to-json-schema'
 import { root, read, bins } from './system.mjs'
+import { agreement, documents } from './skills.mjs'
 export const adapters = [],
   protocols = [],
   registry = new Map()
@@ -18,6 +19,8 @@ for (const id of fs.readdirSync(path.join(root, 'adapters'))) {
     if (!fs.existsSync(entry) || manifest.status === 'slot')
       throw Error('Çalıştırıcı henüz yok')
     const mod = await import(pathToFileURL(entry))
+    for (const operation of Object.keys(mod.operations))
+      documents({ steps: [{ adapter: id, operation }] })
     const missing = mod.needs.filter((key) => !bins[key])
     if (process.env.MEDIA_OFFLINE === '1' && manifest.cost !== 'free-local')
       missing.push('ağ kapalı')
@@ -27,6 +30,7 @@ for (const id of fs.readdirSync(path.join(root, 'adapters'))) {
       version: manifest.version,
       cost: manifest.cost,
       kind: manifest.kind,
+      skill: 'adapters/' + id + '/SKILL.md',
       available: !reason,
       reason,
       operations: Object.keys(mod.operations),
@@ -76,6 +80,9 @@ export const jobSchema = z
       .regex(/^[\w-]{1,80}$/)
       .optional(),
     protocol: z.string().optional(),
+    skills: agreement.describe(
+      'Read media_skills first. Accept the current documents with their receipts and a job-specific check plan.',
+    ),
     steps: z
       .array(
         z

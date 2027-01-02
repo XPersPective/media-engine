@@ -1,0 +1,14 @@
+{
+  "protocol": 1,
+  "next": "RQ-007: write pinned source report, integrate new constraints and test continuity, then independent recheck.",
+  "failing": "Studio, Python and legacy pipeline findings addressed. Review pending. Film control rejected at 4.526 tonal variation.",
+  "dirty": "AGENTS.md, BLUEPRINT.md, MEDIA-ENGINE-TR.md, README.md, adapters/analysis-ffmpeg/SKILL.md; inspect git status for the complete dirty set",
+  "strategy": "",
+  "attempt": "198aac20186e5b16",
+  "repeats": 1,
+  "contract": "20fe467b5bec3a80",
+  "usage": {
+    "checks": 2,
+    "seconds": 116.406
+  }
+}

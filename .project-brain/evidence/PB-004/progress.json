@@ -1,11 +1,14 @@
 {
   "protocol": 1,
-  "next": "Round-3 Canvas 2D cut 2 gate PASS 10/10; commit c011095 + tag exp-v3 pushed to origin/exp/cinematic-quality. Next: collect blind critic reports, apply defects, Round-4 (wolf rig still polygonal at close range, far pines read as stacked discs, P06 stones flat).",
-  "failing": "Waiting on independent blind critic reports (critic-a1 on cut 1, critic-c1 on cut 2) and the charai/threejs/hybrid adapter worker report.",
-  "dirty": "adapters/visual-charai/char-painted.js",
+  "next": "PB-006 then test latest exp-v16j stills and render new baseline. Repeat measured research and blind critique.",
+  "failing": "Prior Resume predates v16j. Recheck P03, tonal_form.",
+  "dirty": "",
   "strategy": "",
-  "attempt": "de3bfec0c0ed4e79",
+  "attempt": "512ab6b8d96948bd",
   "repeats": 1,
-  "contract": "08b01622ae7ace57",
-  "usage": {}
+  "contract": "a6557922db47a104",
+  "usage": {
+    "checks": 2,
+    "seconds": 127.108
+  }
 }

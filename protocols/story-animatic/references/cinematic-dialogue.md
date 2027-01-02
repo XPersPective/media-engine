@@ -42,7 +42,7 @@ Hiçbir dış video veya ücretli ses modeli gerekmez:
 ## 3) Sesli dışa aktarım ve teslim paketi
 
 ```powershell
-node scripts/export.cjs film.html teslim-yeni --video --audio=mix.wav
+node adapters/visual-canvas2d/export.cjs film.html --skills=onay.json teslim-yeni --video --audio=mix.wav
 ```
 
 Üretilenler:

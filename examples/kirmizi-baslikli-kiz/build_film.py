@@ -1,3 +1,10 @@
+from pathlib import Path
+import sys
+import subprocess
+
+gate = Path(__file__).resolve().parents[2] / "core" / "authorize-script.mjs"
+subprocess.run(["node", str(gate), "film", *sys.argv[1:]], check=True)
+
 import os, json
 
 HERE = os.path.dirname(os.path.abspath(__file__))

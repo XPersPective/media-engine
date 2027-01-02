@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import {
+  skills,
   submit,
   wait,
   state,
@@ -34,6 +35,9 @@ try {
     case 'describe':
       show(describe(a))
       break
+    case 'skills':
+      show(skills(read(a)))
+      break
     case 'protocol':
       show(protocol(a, b))
       break
@@ -51,7 +55,10 @@ try {
       break
     case 'run':
     case 'retry': {
-      const id = cmd === 'run' ? submit(read(a)).id : change(a, 'retry').id
+      const id =
+        cmd === 'run'
+          ? submit(b ? { ...read(a), skills: read(b) } : read(a)).id
+          : change(a, 'retry').id
       console.error(id)
       const result = await wait(id)
       show(result)
@@ -65,7 +72,7 @@ try {
       break
     default:
       console.log(
-        'media: serve [port] | state | describe adapter | protocol id [file] | upload path | run job.json | status/plan/retry/cancel id | get assetId output | zip jobId output.zip',
+        'media: serve [port] | state | describe adapter | protocol id [file] | upload path | skills job.json | run job.json [approval.json] | status/plan/retry/cancel id | get assetId output | zip jobId output.zip',
       )
       if (cmd) process.exitCode = 2
   }

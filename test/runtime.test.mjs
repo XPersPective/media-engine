@@ -11,10 +11,17 @@ import { execFile } from 'node:child_process'
 process.env.MEDIA_HOME = fs.mkdtempSync(
   path.join(os.tmpdir(), 'media-engine-test-'),
 )
-const { submit, change, wait, upload } = await import('../core/engine.mjs')
+const { skills, submit, change, wait, upload } =
+  await import('../core/engine.mjs')
 const { serve } = await import('../core/http.mjs')
 const { describe, protocol } = await import('../core/catalog.mjs')
 const { root } = await import('../core/system.mjs')
+const accept = (bundle) => ({
+  accepted: true,
+  checks: 'Verify decoded duration, frame count and source alignment.',
+  receipts: bundle.documents.map((d) => d.receipt),
+})
+const approve = (request) => ({ ...request, skills: accept(skills(request)) })
 const noise = {
   title: 'test',
   key: 'once',
@@ -33,19 +40,19 @@ test('catalog, strict schemas, protocol, guarded transitions and duplicate keys'
   assert.throws(() => protocol('story-animatic', '../README.md'))
   assert.throws(() =>
     submit({
-      ...noise,
+      ...approve(noise),
       steps: [{ ...noise.steps[0], params: { seconds: 800 } }],
     }),
   )
   assert.throws(() =>
     submit({
-      ...noise,
+      ...approve(noise),
       steps: [{ ...noise.steps[0], operation: 'constructor' }],
     }),
   )
   assert.throws(() =>
     submit({
-      ...noise,
+      ...approve(noise),
       steps: [
         {
           ...noise.steps[0],
@@ -56,9 +63,10 @@ test('catalog, strict schemas, protocol, guarded transitions and duplicate keys'
       ],
     }),
   )
-  const a = submit(noise)
-  assert.equal(submit(noise).id, a.id)
-  assert.throws(() => submit({ ...noise, title: 'wrong' }))
+  const approved = approve(noise)
+  const a = submit(approved)
+  assert.equal(submit(approved).id, a.id)
+  assert.throws(() => submit({ ...approved, title: 'wrong' }))
   assert.equal(change(a.id, 'cancel').status, 'cancelled')
   assert.throws(() => change(a.id, 'cancel'))
   change(a.id, 'retry')
@@ -70,18 +78,20 @@ test('catalog, strict schemas, protocol, guarded transitions and duplicate keys'
   await assert.rejects(upload('bad.png', Buffer.from('bad')))
 })
 test('failure and retry keep completed output', async () => {
-  const j = submit({
-    title: 'partial',
-    steps: [
-      ...noise.steps,
-      {
-        id: 'bad',
-        adapter: 'analysis-ffmpeg',
-        operation: 'probe',
-        params: { source: '@sound/5' },
-      },
-    ],
-  })
+  const j = submit(
+    approve({
+      title: 'partial',
+      steps: [
+        ...noise.steps,
+        {
+          id: 'bad',
+          adapter: 'analysis-ffmpeg',
+          operation: 'probe',
+          params: { source: '@sound/5' },
+        },
+      ],
+    }),
+  )
   const first = await wait(j.id)
   assert.equal(first.status, 'failed')
   assert.equal(first.cursor, 1)
@@ -108,10 +118,28 @@ test('external MCP, HTTP and CLI share durable jobs, downloads and input IDs', a
     return JSON.parse(r.content[0].text)
   }
   assert.equal((await call('media_catalog')).adapters.length >= 9, true)
-  const j = await call('media_submit', { ...noise, key: 'transport' })
+  assert.ok(
+    (await client.callTool({ name: 'media_submit', arguments: noise })).isError,
+  )
+  assert.equal(
+    (await fetch(url + 'jobs', { method: 'POST', body: JSON.stringify(noise) }))
+      .status,
+    400,
+  )
+  const scoped = await call('media_skills', { steps: noise.steps })
+  assert.deepEqual(
+    scoped.documents.map((d) => d.file),
+    [
+      'protocols/media-common/SKILL.md',
+      'protocols/media-audio/SKILL.md',
+      'adapters/audio-foley/SKILL.md',
+    ],
+  )
+  const transfer = { ...noise, key: 'transport', skills: accept(scoped) }
+  const j = await call('media_submit', transfer)
   const res = await fetch(url + 'jobs', {
     method: 'POST',
-    body: JSON.stringify({ ...noise, key: 'transport' }),
+    body: JSON.stringify(transfer),
   })
   assert.equal((await res.json()).id, j.id)
   assert.equal(
@@ -119,7 +147,17 @@ test('external MCP, HTTP and CLI share durable jobs, downloads and input IDs', a
       .status,
     403,
   )
-  const original = await call('media_plan',{id:j.id}); assert.equal(submit(original).id,j.id); const done = await wait(j.id)
+  const original = await call('media_plan', { id: j.id })
+  assert.equal(original.skills, undefined)
+  assert.throws(() => submit(original), /media_skills/)
+  const fresh = await (
+    await fetch(url + 'skills', {
+      method: 'POST',
+      body: JSON.stringify(original),
+    })
+  ).json()
+  assert.equal(submit({ ...original, skills: accept(fresh) }).id, j.id)
+  const done = await wait(j.id)
   assert.equal(done.status, 'done')
   assert.equal((await call('media_status', { id: j.id })).total, 1)
   const file = await call('media_read', { id: done.assets[0].id, limit: 4 })
@@ -179,7 +217,7 @@ test('Canvas cel, 300 numbered crops, sampled frames and mux', async () => {
       },
     },
   )
-  const result = await wait(submit(demo).id)
+  const result = await wait(submit(approve(demo)).id)
   assert.equal(result.status, 'done', result.error)
   assert.equal(result.assets.length, 310)
   assert.equal(result.assets[0].metadata.hasAlpha, true)
@@ -206,4 +244,3 @@ test('catalog starts without a Blender installation directory', async () => {
   )
   assert.ok(Number(stdout) >= 9)
 })
-

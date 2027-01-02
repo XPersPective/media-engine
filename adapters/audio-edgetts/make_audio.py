@@ -1,3 +1,10 @@
+from pathlib import Path
+import sys
+import subprocess
+
+gate = Path(__file__).resolve().parents[2] / "core" / "authorize-script.mjs"
+subprocess.run(["node", str(gate), "speech", *sys.argv[1:]], check=True)
+
 import os, json, math, struct, wave, subprocess, random
 
 OUT = r"C:\Users\rubicon\Documents\Codex\2027-01-01\ben-sana-en-ba-ta-b\work\anahtar_build"

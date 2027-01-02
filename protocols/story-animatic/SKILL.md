@@ -19,19 +19,9 @@ Bu sürüm v2 "tanım" ile yetinmez: **sayısal, ölçülebilir kurallar** getir
 7. **Doğrulanmamış teslim**: `node scripts/quality-gate.mjs <çıktı>` `VERDICT: PASS` vermeden film "bitti" sayılmaz.
 8. **Kırık artefakt**: teslim edilen `film.html` başka bir klasöre kopyalandığında da çalışmalı (motor betikleri gömülü).
 
-## 0.5. Evrensel Film ve Sinema Anayasası (Tüm Adaptörler, Alt Ajanlar & MCP İçin Zorunlu)
+## 0.5. Zorunlu üst kurallar
 
-Bu bölüm tek bir hikâyeye, türe veya karaktere özel değildir. Mevcut ve **gelecekte eklenecek her adaptör**, her alt ajan ve MCP/HTTP/CLI üzerinden bağlanan her yapay zekâ, kendi adaptörüne özel beceri dosyasına ek olarak bu genel anayasayı **okumak ve uymak zorundadır**:
-
-1. **Evrensel Ölçek ve Oran Tutarlılığı (`scale_coherence`):** İnsan, hayvan, bitki, eşya, araç ve mimari yapı gibi sahnedeki **her obje**, gerçekçi veya bilinçli olarak seçilmiş stilize fiziksel referansa göre birbiriyle tutarlı ölçekte olmalıdır (kullanıcı açıkça abartılı/sürreal ölçek istemedikçe). Kapı, pencere, masa ve geçiş açıklıkları onları kullanan aktörlere yeterli baş ve hareket boşluğu (headroom/clearance) bırakmalıdır.
-2. **Duruş, Ağırlık ve Fiziksel Temas (`stance_and_grounding`):** Yerde duran veya hareket eden her özne zemine sağlam oturmalı, ağırlık merkezini taşımalı ve kendi temas gölgesine sahip olmalıdır. Nesne–zemin, aktör–basamak veya uzuv–tutamaç arasında yüzen boşluk, kesme (clipping) veya tek parça dev gölge tabağı yasaktır.
-3. **Hikâye, Kurgu ve Süreklilik (`narrative_and_editing`):** Her video anlaşılır bir anlatı ritmine (giriş → gelişme/çatışma → sonuç) sahip olmalıdır. Planlar arası eksen, bakış yönü, ışık yönü ve renk paleti sürekliliği korunur; kamera hareketi anlatıya hizmet eder; diyalog varsa ses–dudak senkronu zorunludur.
-4. **Görsel İşçilik ve Katman Bütünlüğü (`craft_and_consistency`):** Tüm sahne katmanları tek bir tutarlı sanat/malzeme dilini konuşmalıdır. Düz geometrik klipart, istenmeyen tel kafes/ızgara dikişi, kamuflaj lekeli dolgu, kopuk eklem dikişi ve yapay global çizik filtreleri yasaktır. Ön plan unsurları veya odak dışı bulanıklık (`blur`), ana öznenin siluetini, yüzünü veya kritik eşyasını kapatamaz.
-5. **Erişilebilirlik, Determinizm ve Taşınabilirlik (`delivery_and_accessibility`):** Altyazılar güvenli alanda (title-safe) yüksek kontrastla okunabilir olmalıdır. Çıktı deterministik/tekrarlanabilir üretilmeli ve başka ortama taşındığında bağımsız çalışmalıdır.
-6. **Çift Katmanlı Zorunlu Okuma ve Ders Yükseltme Kuralı (`mandatory_constitution`):**
-   - **Okuma zorunluluğu:** Motora bağlanan her yapay zekâ ve her alt ajan, üretime başlamadan önce (a) bu **evrensel anayasayı** ve (b) kullanıyorsa ilgili **adaptörün özel `SKILL.md` talimatını** birlikte okumak ve uygulamak zorundadır.
-   - **Ders yükseltme:** Araştırmadan, kör eleştiriden veya başarısız render analizinden çıkan her yeni kural; tüm adaptörlere genelleştirilebiliyorsa **bu evrensel anayasaya**, yalnızca tek bir adaptöre özelse o **adaptörün kendi skill dosyasına** yazılır.
-   - **Sürekli kör eleştiri:** Önemli her görsel tur, kodu görmeyen bağımsız bir eleştirmen tarafından `scale_coherence`, `stance_and_grounding`, `craft_and_consistency` ve `composition_and_framing` boyutlarında puanlanır; sonuçlar `.project-brain/` planına, commit ve git tag ile kaydedilir.
+Üretimden önce media_skills ile media-common, media-image, media-video, media-audio ve visual-canvas2d becerilerini, bu akışı, direction ve acceptance belgelerini birlikte oku ve uygula. Ortak hükümler ilgili medya modüllerinde sürdürülüyor. Aşağıdaki rig, fırça ve kamera kuralları bu iş akışına özgüdür.
 
 ## 1. Zorunlu Motor Yığını ve Hazır Rigler (`engines/canvas2d/`)
 
@@ -50,7 +40,7 @@ Her Canvas 2D filminde şu 4 dosyayı bu sırayla göm:
   - **Kurt hacmi:** `drawWolf` tek parça sivrilen et bacak, hock kırığı ve kürk yönü çizer; oval boncuk, üst üste kapsül ve düz gri sosis siluet yasaktır.
   - **İnsan formu:** boyun, el, pelerin kıvrımı, gövde gölgesi ve yüz formu zorunlu; kâğıt kesim kukla yasaktır.
 - **Kare Hassasiyetinde Ses & Dudak Senkronu (`core/lipsync.mjs`):**
-  - `buildDialogueAudio({ dialogue, duration, fps, ambience, cwd })` çağır; her replikte `maxEnd` ver (replik kendi planı bitmeden kapanmasın).
+  - Sahne işinde dialogue alanını kullan. Dahili buildDialogueAudio yalnız yetkili işçiden çağrılır. Her repliğin maxEnd sınırını kesmeden önce belirle. Canvas film için izinli, zamanlanmış ses varlığını bağla. Ağ konuşması açık izin gerektirir.
   - Fonksiyon baş/son sessizliği kırpar, her sesi kendi içinde normalize eder, çakışmayı önler ve 50 Hz ses-kapılı vizem (`tracks[line.trackKey]`) döndürür.
   - Her karede `Cinema.visemeAt(tracks[ln.trackKey], t - ln.start)` → `viseme` objesini doğrudan `Cinema.drawHuman` / `Cinema.drawWolf` içine ver.
 
@@ -58,16 +48,16 @@ Her Canvas 2D filminde şu 4 dosyayı bu sırayla göm:
 
 - **Her planda gerçek kamera hareketi:** takip (tracking), gerilim için yavaş push-in (dolly-in) veya yumuşak pull-back. `ctx.filter = 'blur(3px)'` ile arka plan derinlik bulanıklığı yalnız yakın planda.
 - **Plan başına lens hissi kaydedilir** (`camera.lensMm`): 20–30 mm çevre, 35–50 mm mekân içi insan, 65–100 mm ifade. Zoom tek başına perspektif değişimi değildir — ön/arka katmanlar farklı oranda kaymalıdır.
-- **Aksen ve bakış eşleşmesi** korunur (shot/reverse-shot). Karşılıklı planlarda ışık ve gökyüzü paleti değişmez. Ters planda ön plan oyuncu kadraj kenarında kırpılır; öznenin gövdesini kapatan tam boy kukla veya bulanık renk lekesi yasaktır. P03'te kız minik kırpılmış çıkartma olamaz: baş, başlık ve sepet okunur kalır.
+- **Aksen ve bakış eşleşmesi** korunur (shot/reverse-shot). Karşılıklı planlarda ışık ve gökyüzü paleti değişmez. Ters planda ön plan oyuncu kadraj kenarında kırpılır; öznenin gövdesini kapatan tam boy kukla veya bulanık renk lekesi yasaktır. Karşı planda anlatı için gerekli mimik, tutuş ve aksesuarlar okunur kalır.
 - **Sis ormanı silmez:** uzak katman okunur kalır; zemin alanı ağaçların üstüne yeşil yıkama olarak basılmaz.
 - **Kulübe ev olarak okunur:** opak sıva/dolgu duvar, beşik çatı, iç duvar, kapı, pencere; saydam tel kafes, ızgara duvar, kahverengi oval leke veya tuğla oyun kutusu yasaktır.
 - **Işık parıltıları** (fener, güneş, kulübe penceresi) doğrudan sahne tuvaline çizilir; dar offscreen kutulara çizilip kenardan kırpılmaz.
 - **Temas gölgesi** ayak/nesne değdiği yerde en koyu ve dardır; ayak zeminle temas etmiyorsa karakter havada duruyor demektir.
-- **Hikâyedeki her eylem gösterilir**: kurdun gölgeden çıkışı, kızın kurdu geride bırakıp patikada uzaklaşması, alacakaranlıkta taş basamakları çıkışı ve anneannenin kollarını açıp karşılaması (`gesture: 'welcome', gestureAmt`).
+- **Kritik eylemleri göster.** Hazırlık, karar ve sonucunu plan listesiyle karşılaştır. Bu örnek hikâyenin karakterlerini başka öykülere taşıma.
 
 ## 3. `export.cjs` Sözleşmesi (Zorunlu)
 
-`node adapters/visual-canvas2d/export.cjs <film.html> <outDir> --video --audio=<mix.wav>` çalıştırırırken:
+`node adapters/visual-canvas2d/export.cjs <film.html> <outDir> --skills=onay.json --video --audio=<mix.wav>` çalıştırırırken:
 - `<outDir>` önceden var olmamalıdır.
 - `film.html` şunları tanımlamalıdır:
   - `window.PREVIZ = { version: 2.1, title, source, intent, axis, style, avoid, width, height, fps, frames, dialogue: [{ start, end, speaker, text }], refs: [{ id, title, role, prompt }], shots: [{ id, start, hero, end, title, intent, light, image, motion, continuity, camera: { scale, angle, move, focus, lensMm }, refs: [] }] }` (`shots` `0..frames` arasını boşluksuz kapsamalı; `hero` kare indeksi `start < hero < end` içinde olmalı).

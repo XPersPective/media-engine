@@ -37,9 +37,39 @@
         "Sinematik kalite fix dongusu: 4 adaptorde (canvas2d, charai, threejs, hybrid) Kirmizi Baslikli Kiz filmi yeniden uretilecek; kor eleştirmen ajanlarla (blind, hard, acimasiz) puanlanacak; sistem duzeltmesi (skill + engine + adapter) yapilacak; her tur exp-vN tag'i; en yuksek kalite bulununca master'a birlestirilecek. Ayrica YouTube arastirmasi (son 2-3 ay, buyuk model olmadan canvas2d/motion/animasyon teknikleri) Project Brain'a is olarak eklenecek."
       ],
       "relation": "new-work",
-      "status": "open",
-      "task": "",
+      "status": "linked",
+      "task": "PB-004",
       "resume_task": "PB-001"
+    },
+    {
+      "id": "RQ-005",
+      "items": [
+        "Zorunlu ortak + imaj/video/ses + her adaptor becerisi, tum girislerde ve alt ajanda zorla, dogrula"
+      ],
+      "relation": "new-work",
+      "status": "linked",
+      "task": "PB-006",
+      "resume_task": "PB-004"
+    },
+    {
+      "id": "RQ-006",
+      "items": [
+        "v16j sonrasi surekli kalite dongusu, arastirma ve deney, genel dersleri yukselt, her duzeltmeyi planla commit tag push"
+      ],
+      "relation": "related",
+      "status": "linked",
+      "task": "PB-004",
+      "resume_task": "PB-004"
+    },
+    {
+      "id": "RQ-007",
+      "items": [
+        "Ekli 571e9de7 listesindeki becerilerin gercek metin ve QA kaynaklarini denetle, modele bagimsiz uygulamalari ust ve yerel katmanlara tasi"
+      ],
+      "relation": "related",
+      "status": "linked",
+      "task": "PB-006",
+      "resume_task": "PB-006"
     }
   ]
 }

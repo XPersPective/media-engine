@@ -15,6 +15,8 @@ export const operations = {
   }),
 }
 export async function execute(op, p, c) {
+  const { requireWorker } = await import('../../core/engine.mjs')
+  requireWorker(c, 'audio-edgetts', op, p)
   if (process.env.MEDIA_OFFLINE === '1') throw Error('Çevrimdışı mod')
   await run(
     'edge',

@@ -1,6 +1,6 @@
 # Blender 5.3.1 EEVEE final render engine — reads the EXACT same scene.json as Three.js!
 # Usage: blender --background --python blender_render.py -- scene.json frames_char out_frames
-import bpy, os, sys, json, math, time, random
+import bpy, os, sys, json, math, time, random, subprocess
 
 argv = sys.argv
 if "--" in argv:
@@ -9,6 +9,9 @@ else:
     args = []
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+gate = os.path.abspath(os.path.join(BASE, "..", "..", "core", "authorize-script.mjs"))
+node = os.environ.get("MEDIA_NODE", "node")
+subprocess.run([node, gate, "blender", *args[3:]], check=True)
 scene_path = args[0] if len(args) > 0 else os.path.join(BASE, "scene.json")
 char_dir = args[1] if len(args) > 1 else os.path.join(BASE, "frames_char")
 out_dir = args[2] if len(args) > 2 else os.path.join(BASE, "blender_frames")

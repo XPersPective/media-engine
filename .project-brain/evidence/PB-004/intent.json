@@ -1,8 +1,8 @@
 {
-  "contract": "08b01622ae7ace57",
-  "epoch": "f0f7d76fc383dc19",
+  "contract": "a6557922db47a104",
+  "epoch": "199e4827ef3748b3",
   "independent": false,
-  "intent": "1c87bbca897f3dd2",
-  "note": "Acceptance listesi genisletildi (architecture + integration); intent yeniden harmonize edildi.",
+  "intent": "bbb778bc1e6b74be",
+  "note": "RQ-006 resumes after exp-v16j. RQ-005 prioritized before fresh rendering",
   "protocol": 1
 }

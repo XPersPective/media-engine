@@ -63,7 +63,10 @@ export function run(name, args, { cwd, signal, input } = {}) {
     if (!bins[name]) return fail(Error(name + ' bulunamadı'))
     let out = [],
       err = ''
-    const p = spawn(bins[name], args, { cwd, signal, windowsHide: true })
+    const p = spawn(bins[name], args, {
+      cwd, signal, windowsHide: true,
+      ...(name === 'blender' ? {env: {...process.env, MEDIA_HOME: outputs, MEDIA_NODE: process.execPath}} : {}),
+    })
     p.stdin.on('error', () => {})
     p.stdin.end(input)
     p.stdout.on('data', (b) => {

@@ -10,6 +10,8 @@ export const operations = {
   }),
 }
 export async function execute(op, p, c) {
+  const { requireWorker } = await import('../../core/engine.mjs')
+  requireWorker(c, 'audio-foley', op, p)
   await ff(
     [
       '-f',

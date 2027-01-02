@@ -7,6 +7,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { outputs, uid, probe } from './system.mjs'
 import { validate, registry, adapters, protocols } from './catalog.mjs'
 
+import { assertCurrent, skillStore, selection } from './skills.mjs'
+
 const db = new DatabaseSync(path.join(outputs, 'media.db'))
 db.exec(`PRAGMA busy_timeout=8000; PRAGMA journal_mode=WAL;
 CREATE TABLE IF NOT EXISTS jobs(
@@ -16,6 +18,17 @@ CREATE TABLE IF NOT EXISTS assets(
  id TEXT PRIMARY KEY,job TEXT,step TEXT,name TEXT,mime TEXT,size INTEGER,metadata TEXT);
 CREATE INDEX IF NOT EXISTS by_job ON assets(job);
 CREATE INDEX IF NOT EXISTS by_status ON jobs(status);`)
+const reads = skillStore(db)
+export function skills(data) {
+  const scope = selection.parse(data)
+  for (const { adapter, operation } of scope.steps) {
+    if (!registry.get(adapter)?.operations.includes(operation))
+      throw Error('Beceri için geçerli adaptör ve işlem gerekli')
+  }
+  if (scope.protocol && !protocols.some((p) => p.id === scope.protocol))
+    throw Error('Protokol bulunamadı')
+  return reads.issue(scope)
+}
 const sql = (s) => db.prepare(s)
 const types = {
   png: 'image/png',
@@ -148,6 +161,7 @@ export function plan(id) {
   if (!row) throw Error('İş bulunamadı')
   const result = JSON.parse(row.plan)
   for (const step of result.steps) delete step.version
+  delete result.skills
   return result
 }
 export function state() {
@@ -162,22 +176,90 @@ export function state() {
       .map(asAsset),
     adapters,
     protocols,
+    required: 'POST /api/skills or CLI skills job.json before submitting',
+  }
+}
+function atomic(fn) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = fn()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
   }
 }
 export function submit(data) {
-  const p = validate(data),
-    id = uid(),
-    json = JSON.stringify(p)
-  const result = sql(
-    "INSERT INTO jobs(id,title,created,status,key,plan) VALUES(?,?,?,'queued',?,?) ON CONFLICT(key) DO NOTHING",
-  ).run(id, p.title, new Date().toISOString(), p.key ?? null, json)
-  if (result.changes) return job(id)
-  const old = sql('SELECT id,plan FROM jobs WHERE key=?').get(p.key)
-  if (old.plan !== json)
-    throw Error('İş anahtarı farklı parametrelerle kullanılmış')
-  return job(old.id)
+  if (!data?.skills)
+    throw Error(
+      'Önce media_skills / POST /api/skills / CLI skills ile zorunlu becerileri okuyun.',
+    )
+  const p = validate(data)
+  const receiptId = createHash('sha256')
+    .update(JSON.stringify(p.skills))
+    .digest('hex')
+  return atomic(() => {
+    const old = p.key && sql('SELECT id,plan FROM jobs WHERE key=?').get(p.key)
+    if (old) {
+      const prior = JSON.parse(old.plan)
+      assertCurrent(prior)
+      // A repeat of the original, already claimed request is a readback.
+      if (prior.skills.receiptId === receiptId) {
+        p.skills = prior.skills
+      } else {
+        p.skills = {
+          ...reads.claim(p, p.skills),
+          receiptId: prior.skills.receiptId,
+        }
+      }
+      if (old.plan !== JSON.stringify(p))
+        throw Error('İş anahtarı farklı parametrelerle kullanılmış')
+      return job(old.id)
+    }
+    const id = uid()
+    p.skills = { ...reads.claim(p, p.skills), receiptId }
+    sql(
+      "INSERT INTO jobs(id,title,created,status,key,plan) VALUES(?,?,?,'queued',?,?)",
+    ).run(
+      id,
+      p.title,
+      new Date().toISOString(),
+      p.key ?? null,
+      JSON.stringify(p),
+    )
+    return job(id)
+  })
+}
+
+// Direct exporters have the same preflight. A nested export inherits only the
+// active worker's grant, never a public job ID or an environment bypass.
+export function authorizeExport(steps, proof) {
+  if (proof?.worker) {
+    const row = sql(
+      "SELECT plan,cursor FROM jobs WHERE owner=? AND status='running' AND cancel=0",
+    ).get(proof.worker)
+    if (!row) throw Error('Etkin iş gerekli')
+    const plan = JSON.parse(row.plan)
+    assertCurrent(plan)
+    const current = plan.steps[row.cursor]
+    if (
+      steps.length !== 1 ||
+      current.adapter !== steps[0].adapter ||
+      current.operation !== steps[0].operation
+    )
+      throw Error('İhraç kapsamı geçersiz')
+    return
+  }
+  if (!proof) throw Error('Önce CLI skills ve --skills=onay.json gerekli')
+  atomic(() => reads.claim({ steps }, proof))
 }
 export function change(id, action) {
+  if (action === 'retry') {
+    const row = sql('SELECT plan FROM jobs WHERE id=?').get(id)
+    if (!row) throw Error('İş bulunamadı')
+    assertCurrent(JSON.parse(row.plan))
+  }
   const query = {
     cancel:
       "UPDATE jobs SET cancel=1,status=CASE status WHEN 'queued' THEN 'cancelled' ELSE status END WHERE id=? AND status IN ('queued','running')",
@@ -197,6 +279,28 @@ function resolveInput(ref, jobId) {
     : ref
   if (!id) throw Error('Adım çıktısı yok: ' + ref)
   return location(asset(id))
+}
+const executing = new WeakMap()
+export function requireStage(ctx) {
+  const step = executing.get(ctx)
+  if (
+    !step ||
+    step.operation !== 'render' ||
+    !step.adapter.startsWith('visual-')
+  )
+    throw Error('Sahne için media_skills ve yetkili iş gerekli')
+}
+export function requireWorker(ctx, adapter, operation, params) {
+  const active = executing.get(ctx)
+  if (
+    !active ||
+    active.adapter !== adapter ||
+    active.operation !== operation ||
+    active.params !== params
+  )
+    throw Error(
+      'Yetkili iş bağlamı gerekli. media_skills ve media_submit kullanın.',
+    )
 }
 export async function tick() {
   const owner = uid(),
@@ -225,7 +329,9 @@ export async function tick() {
   }
   const timer = setInterval(guard, 1000)
   try {
-    const steps = JSON.parse(row.plan).steps
+    const current = JSON.parse(row.plan)
+    const { steps } = current
+    assertCurrent(current)
     for (let i = row.cursor; i < steps.length; i++) {
       guard()
       signal.throwIfAborted()
@@ -241,6 +347,10 @@ export async function tick() {
         return path.join(cwd, name)
       }
       const ctx = {
+        ...(step.adapter === 'visual-blender' ||
+        (step.adapter === 'visual-canvas2d' && step.operation === 'film')
+          ? { exportGrant: { worker: owner } }
+          : {}),
         cwd,
         file,
         signal: AbortSignal.any([signal, AbortSignal.timeout(1800000)]),
@@ -278,7 +388,14 @@ export async function tick() {
         },
       }
       try {
-        await a.mod.execute(step.operation, step.params, ctx)
+        if (i !== row.cursor) assertCurrent(current)
+        executing.set(ctx, step)
+        try {
+          await a.mod.execute(step.operation, step.params, ctx)
+        } finally {
+          executing.delete(ctx)
+        }
+        assertCurrent(current)
         ctx.signal.throwIfAborted()
         if (!pending.length) throw Error('Çıktı yok')
         db.exec('BEGIN IMMEDIATE')
@@ -337,4 +454,3 @@ export async function wait(id) {
   }
   return job(id)
 }
-

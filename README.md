@@ -28,14 +28,39 @@ Ana çekirdekte LLM yoktur; ancak kendiniz için ayrı bir sohbet arayüzü kull
 ```powershell
 node core/cli.mjs state
 node core/cli.mjs describe visual-canvas2d
-node core/cli.mjs run examples/jobs/turnaround.json
-node core/cli.mjs run examples/jobs/rain.json
+node core/cli.mjs skills examples/jobs/turnaround.json
+# Metinleri okuyup aşağıdaki biçimde onay.json hazırlayın.
+node core/cli.mjs run examples/jobs/turnaround.json onay.json
+node core/cli.mjs skills examples/jobs/rain.json
+node core/cli.mjs run examples/jobs/rain.json yagmur-onay.json
 node core/cli.mjs status IS_KIMLIGI
 node core/cli.mjs zip IS_KIMLIGI sonuc.zip
 npm test
 ```
 
 İlk örnek çizilmiş dört görünüş, 6 saniye video, gürültü tabanlı ses ve birleştirilmiş MP4 üretir. İkinci örnek aynı yağmurlu sahneyi Three.js, Blender ve CharAI ile işler. [Konuşma örneği](examples/jobs/speech.json) ağ izni içerir ve çalıştırılırsa metni Edge TTS'ye gönderir. Tüm süreçlerde `MEDIA_OFFLINE=1` ayarı bu adaptörü kapatır. `CHROME_PATH`, `BLENDER_PATH`, `PIPER_MODEL` mutlak dosya yolu alır. Piper için ayrıca PATH üzerinde piper bulunmalıdır.
+
+## Zorunlu beceriler
+
+Her üretici ve alt ajan planlama öncesi güncel paketi alır. [Ortak anayasa](protocols/media-common/SKILL.md), [imaj](protocols/media-image/SKILL.md), [video](protocols/media-video/SKILL.md) ve [ses](protocols/media-audio/SKILL.md) modüllerinden ilgili olanlar, her kullanılan adaptörün SKILL.md dosyası ve seçilen iş akışı birlikte uygulanır. Canvas film ayrıca story-animatic, direction ve acceptance metinlerini gerektirir. Birleşik işte her dosya bir kez gelir.
+
+MCP üzerinden `media_skills`, HTTP üzerinden `POST /api/skills` veya CLI üzerinden `node core/cli.mjs skills iş.json` çağırın. Tam plan veya şu kapsama denk bir JSON gönderin. Seçili bir protocol varsa iki çağrıda da belirtin.
+
+```json
+{"steps":[{"adapter":"audio-foley","operation":"ambience"}]}
+```
+
+Her documents öğesindeki tam metni okuyun. Uygulamayı kabul ettiğinizde her receipt değerini aynen kullanın. Örnek yer tutucuları değiştirin. CLI için bu nesne ayrı onay dosyası olabilir. HTTP ve MCP için işin kökündeki `skills` alanının değeridir.
+
+```json
+{"accepted":true,"checks":"0,5 s WAV süresini ölç, kesme noktalarında tık ve tepeyi kontrol et.","receipts":["ortak-kod","ses-kodu","adaptör-kodu"]}
+```
+
+Kodlar aynı MEDIA_HOME içinde 24 saat ve tek yeni iş için geçerlidir. Onay ve kuyruk kaydı tek işlemdir. Aynı key ve aynı istek tekrarlandığında önceki iş döner. Plan okuması kodları içermez. Yeniden kullanımda yeni paket alın. Belge değişiminde eski veya onaysız bekleyen iş engellenir. Böyle bir işi yeni anahtarla yeniden planlayın. Studio her turda tam metinleri modele iletir ve modelin onayı ile kullanıcının plan onayını ayrı tutar.
+
+Doğrudan Canvas dışa aktarımında `visual-canvas2d/film` kapsamı için onay alın ve `--skills=onay.json` ekleyin. Örnek için önce `npm run pipeline:3d -- fast --read-skills`, ardından aynı modda `npm run pipeline:3d -- fast --skills=onay.json` kullanın. Modlar stills, fast, final ve both. Python build_film.py aynı film onayını, make_audio.py betikleri audio-edgetts/tts onayını ve ayrıca --allow-network iznini ister. Blender betiği visual-blender/render kapsamını ister. Her betik için ayrı paket alın. Yeni adaptöre `adapters/<id>/SKILL.md` ve çalıştırıcıya mevcut `requireWorker` denetimini ekleyin. Yeni işlem aksi kanıtlanana dek üç ortamı da devralır. Daraltmayı yalnız `core/skills.mjs` içinde testle yapın.
+
+Bu mekanizma güncel metinlerin sunulmasını ve açık beyanı denetler. Yerel dosyaları değiştirebilen kod için güvenlik sınırı veya estetik başarı garantisi sağlamaz. Ölçüm ve algısal inceleme ayrıca gereklidir.
 
 ## Harici modele bağla
 

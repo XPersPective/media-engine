@@ -23,6 +23,28 @@ const proposal = JSON.stringify({
   text: 'Kısa bir ses öneriyorum.',
   plan: { title: 'Deneme', steps },
 })
+function acceptedProposal(prompt) {
+  const docs = [
+    ...prompt.matchAll(
+      /^Receipt ((?:protocols\/media-(?:common|audio)|adapters\/audio-foley)\/SKILL\.md) ([a-f0-9]{32})$/gm,
+    ),
+  ]
+  assert.equal(docs.length, 3)
+  assert.ok(
+    prompt.includes(
+      fs
+        .readFileSync('protocols/story-animatic/SKILL.md', 'utf8')
+        .replaceAll('\r\n', '\n'),
+    ),
+  )
+  const response = JSON.parse(proposal)
+  response.plan.skills = {
+    accepted: true,
+    checks: 'Verify the decoded 0.3s WAV and peak.',
+    receipts: docs.map((m) => m[2]),
+  }
+  return JSON.stringify(response)
+}
 const discover = async () => ({ providers: [], groups: [] })
 const secret = 'test-only-not-a-real-key'
 test('private web client requires bearer and same origin, separates projects, replay is safe and public MCP cannot spend', async (t) => {
@@ -36,7 +58,7 @@ test('private web client requires bearer and same origin, separates projects, re
       calls++
       assert.equal(p.apiKey, secret)
       assert(!prompt.includes(secret))
-      return proposal
+      return acceptedProposal(prompt)
     },
   })
   t.after(async () => {
@@ -159,9 +181,20 @@ test('private web client requires bearer and same origin, separates projects, re
         })
       ).isError,
     )
+    const bundle = await external.callTool({
+      name: 'media_skills',
+      arguments: { steps },
+    })
+    const skills = {
+      accepted: true,
+      checks: 'Check WAV duration and audible cuts.',
+      receipts: JSON.parse(bundle.content[0].text).documents.map(
+        (d) => d.receipt,
+      ),
+    }
     const own = await external.callTool({
       name: 'media_submit',
-      arguments: { title: 'other job', steps },
+      arguments: { title: 'other job', steps, skills },
     })
     assert(!own.isError)
     assert.equal(calls, 1)
@@ -246,7 +279,7 @@ test('long UTF-8 prompts and >25 jobs in a project are preserved without truncat
     port: 0,
     directory,
     discover,
-    provider: async () => proposal,
+    provider: async (_, prompt) => acceptedProposal(prompt),
   })
   t.after(async () => {
     await studio.close()

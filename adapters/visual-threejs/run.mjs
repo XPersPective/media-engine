@@ -4,5 +4,7 @@ export const needs = ['chrome', 'ffprobe', 'ffmpeg']
 export const operations = { render: renderSchema }
 
 export async function execute(_op, params, ctx) {
+  const { requireWorker } = await import('../../core/engine.mjs')
+  requireWorker(ctx, 'visual-threejs', _op, params)
   return browserRender('three', params, ctx)
 }

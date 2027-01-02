@@ -5,7 +5,7 @@ description: "Modüler 3D (visual-threejs), El Çizimi Boyalı Karakter (visual-
 
 # Sinema Hattı · v2.1 (`visual-charai` · `visual-threejs` · `visual-hybrid`)
 
-## 1. Zorunlu `job.json` Zarfı (`node core/cli.mjs run job.json`)
+## 1. Zorunlu `job.json` Zarfı (`node core/cli.mjs run job.json onay.json`)
 
 CLI her zaman kök düzeyde `{ title, steps: [...] }` zarfı bekler:
 

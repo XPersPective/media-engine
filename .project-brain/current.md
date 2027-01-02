@@ -4,9 +4,11 @@
 ## Map
 - `adapters/*/run.mjs` — runtime adapter contract (`visual-canvas2d`, `visual-charai`, `visual-threejs`, `visual-hybrid`, `visual-blender`, `audio-*`, `analysis-ffmpeg`)
 - `engines/canvas2d/cinema.js` — shared biomechanical gait (`gaitBiped`, `gaitStones`, `gaitQuadruped`), Turkish viseme lip-sync (`visemeAt`), painterly human/wolf rigs (`drawHuman`, `drawWolf`), and post-grade (`gradeFrame`)
-- `scripts/quality-gate.mjs` — automated 7-dimension film quality gate (ground contact, rig usage, brush texture, camera motion, subject presence, light continuity, lip-sync)
+- `scripts/quality-gate.mjs` — automated 8-dimension film quality gate (ground contact, rig usage, brush texture, camera motion, subject presence, light continuity, lip-sync)
 - `core/lipsync.mjs`, `core/stage.mjs` — per-line loudnorm audio mixing, silence trimming, viseme cue generation, and modular multi-shot stage runner
-- `core/catalog.mjs` — strict operation schemas and dependency checks
+- `core/catalog.mjs` — strict operation schemas, dependency checks and required adapter instructions
+- `core/skills.mjs` — common + media + workflow + adapter document union, SHA-256 versions, one-use SQLite receipts and current-plan enforcement per ADR-004
+- `protocols/media-*/SKILL.md`, `adapters/*/SKILL.md` — shared quality contract and renderer-specific instructions
 - `core/engine.mjs` — shared queue, leases, files and verification
 - `core/mcp.mjs`, `core/http.mjs`, `core/cli.mjs` — external entry points (plus loopback `POST /api/shutdown`)
 - `ui/` — shared Media Engine management console (`127.0.0.1:4183`)
@@ -17,7 +19,8 @@
 ## Domains
 ### runtime
 Status: OBSERVED
-Sources: `core/**`, `adapters/**`, `engines/**`, `package.json`
+Sources: `core/**`, `adapters/**`, `engines/**`, `package.json`, `protocols/**`, `test/runtime.test.mjs`, `test/skills.test.mjs`
+- OBSERVED: MCP media_skills, CLI skills, POST /api/skills and Studio require full text delivery and explicit acceptance before new jobs. Retry and workers reject stale plans. Local entrypoints require matching approval. This cannot prove cognition or subjective quality.
 - No internal planner. Steps receive UUIDs or earlier outputs. Local job files and SQLite live in `outputs/` or `MEDIA_HOME`. Worker leases expire after 90 s. User retries interrupted jobs explicitly.
 ### console
 Status: OBSERVED

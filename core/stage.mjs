@@ -474,7 +474,7 @@ export async function renderSettings(params) {
       'Frame count exceeds the scene duration or the 720-frame render limit',
     )
   }
-  return { cfg, width, height, format, frames, at, allowNetwork: params.allowNetwork ?? true }
+  return { cfg, width, height, format, frames, at, allowNetwork: params.allowNetwork ?? false }
 }
 
 /**
@@ -499,6 +499,7 @@ async function prepareAudioAndLipsync(settings, ctx) {
 
   const audioDir = await fs.mkdtemp(path.join(ctx.cwd, 'audio-'))
   const audioData = await buildDialogueAudio({
+    worker: ctx,
     dialogue: boundedDialogue,
     duration: cfg.duration,
     fps: cfg.fps,
@@ -549,6 +550,8 @@ async function prepareAudioAndLipsync(settings, ctx) {
 }
 
 export async function renderStageFrames(settings, mode, ctx, destination) {
+  const { requireStage } = await import('./engine.mjs')
+  requireStage(ctx)
   const { cfg, format, frames, at } = settings
   const { signal } = ctx
   signal?.throwIfAborted()

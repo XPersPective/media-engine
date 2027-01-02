@@ -221,8 +221,11 @@ export async function buildDialogueAudio({
   ambience = 'quiet',
   cwd,
   signal,
-  allowNetwork = true,
+  allowNetwork = false,
+  worker,
 }) {
+  const {requireStage} = await import('./engine.mjs')
+  requireStage(worker)
   const totalSamples = Math.max(1, Math.round(duration * SR))
   const totalFrames = Math.max(1, Math.round(duration * fps))
   const mix = new Float32Array(totalSamples)

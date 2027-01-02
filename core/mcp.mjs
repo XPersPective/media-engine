@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import sharp from 'sharp'
 import {
   state,
+  skills,
   submit,
   job,
   asset,
@@ -21,7 +22,14 @@ import {
   jobSchema,
   protocol,
 } from './catalog.mjs'
-const server = new McpServer({ name: 'media-engine', version: '0.2.0' })
+import { selection } from './skills.mjs'
+const server = new McpServer(
+  { name: 'media-engine', version: '0.2.0' },
+  {
+    instructions:
+      'Before producing media call media_skills for every planned operation. Read and follow the complete common, media and adapter texts, including when delegating. Acknowledge only after reading.',
+  },
+)
 const id = z.string().uuid(),
   text = (data) => ({ type: 'text', text: JSON.stringify(data) })
 function tool(name, description, inputSchema, fn) {
@@ -39,7 +47,7 @@ function tool(name, description, inputSchema, fn) {
 }
 tool(
   'media_catalog',
-  'List adapter health, operations and optional workflow documents.',
+  'List operations. Always read media_skills before production.',
   {},
   () => ({ adapters, protocols }),
 )
@@ -48,6 +56,12 @@ tool(
   'Get exact JSON schemas for adapter operations.',
   { adapter: z.string() },
   (p) => describe(p.adapter),
+)
+tool(
+  'media_skills',
+  'Mandatory before each new job. Pass steps (adapter, operation) and selected protocol. Read all texts. Return skills={accepted:true,checks:concrete quality plan,receipts:array of receipt strings} to media_submit.',
+  selection.shape,
+  skills,
 )
 tool(
   'media_protocol',
@@ -75,7 +89,7 @@ tool(
 )
 tool(
   'media_submit',
-  'Queue ordered steps. Inspect schemas first. Reference files by UUID or @step/0. No implicit generation or planner. Poll media_status.',
+  'Read media_skills first. Submit current receipts and checks. Queue ordered steps. Reference files by UUID or @step/0. No implicit generation or planner. Poll media_status.',
   jobSchema.shape,
   submit,
 )

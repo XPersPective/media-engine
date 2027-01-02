@@ -6,6 +6,7 @@ import yazl from 'yazl'
 import { root } from './system.mjs'
 import {
   state,
+  skills,
   submit,
   job,
   asset,
@@ -140,6 +141,10 @@ export function serve(port = 4183, { onShutdown } = {}) {
               await body(req, 256 * 1024 * 1024),
             ),
             201,
+          )
+        if (p === '/api/skills')
+          return json(
+            skills(JSON.parse((await body(req, 8 * 1024 * 1024)).toString())),
           )
         if (p === '/api/jobs')
           return json(

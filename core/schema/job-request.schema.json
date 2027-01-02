@@ -13,6 +13,36 @@
     "protocol": {
       "type": "string"
     },
+    "skills": {
+      "type": "object",
+      "properties": {
+        "accepted": {
+          "type": "boolean",
+          "const": true
+        },
+        "checks": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 2000
+        },
+        "receipts": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          },
+          "minItems": 1,
+          "maxItems": 2048
+        }
+      },
+      "required": [
+        "accepted",
+        "checks",
+        "receipts"
+      ],
+      "additionalProperties": false,
+      "description": "Read media_skills first. Accept the current documents with their receipts and a job-specific check plan."
+    },
     "steps": {
       "type": "array",
       "items": {
@@ -47,6 +77,7 @@
   },
   "required": [
     "title",
+    "skills",
     "steps"
   ],
   "additionalProperties": false,

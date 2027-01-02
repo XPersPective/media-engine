@@ -257,17 +257,18 @@ export async function startStudio({
               images.push(await media.tool('media_preview', { id: a.id }))
           }
           const results = await jobs(media, history, id)
+          const bundle = await media.readSkills()
           const prompt = promptFor(media, history, current, [
             ...files,
             ...results.flatMap((j) => j.assets),
-          ])
+          ], bundle)
           const projectWorkspace = path.join(projectDir(id), 'cli')
           fs.mkdirSync(projectWorkspace, { recursive: true, mode: 0o700 })
           const raw = await provider(p, prompt, images, projectWorkspace)
           const response = {
             role: 'assistant',
             provider: p.provider,
-            ...answer(raw, media),
+            ...answer(raw, media, bundle),
           }
           const insert = sql(
             'INSERT INTO messages(id,project,data) VALUES(?,?,?)',

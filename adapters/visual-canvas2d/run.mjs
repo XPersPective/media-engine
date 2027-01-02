@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import puppeteer from 'puppeteer-core'
-import { bins, root, ff } from '../../core/system.mjs'
+import { outputs, bins, root, ff } from '../../core/system.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -89,11 +89,14 @@ async function renderFilm(p, c) {
     path.join(root, 'adapters', 'visual-canvas2d', 'export.cjs'),
     filmPath,
     dir,
+    '--skills=-',
   ]
   if (p.video !== false) args.push('--video')
   if (p.audio) args.push('--audio=' + c.resolve(p.audio))
   const r = spawnSync(process.execPath, args, {
     cwd: c.cwd,
+    input: JSON.stringify(c.exportGrant),
+    env: {...process.env, MEDIA_HOME: outputs},
     encoding: 'utf8',
     windowsHide: true,
   })
@@ -117,6 +120,8 @@ async function renderFilm(p, c) {
 }
 
 export async function execute(op, p, c) {
+  const { requireWorker } = await import('../../core/engine.mjs')
+  requireWorker(c, 'visual-canvas2d', op, p)
   if (op === 'film') return renderFilm(p, c)
   const video = op === 'animate',
     frames = p.drawings.reduce((n, d) => n + d.frames, 0)

@@ -98,12 +98,16 @@ function lintDeterminism(src){
 
 async function run(){
  const rawArgs=process.argv.slice(2);
- let video=false,audioFile=null;const pos=[];
+ let video=false,audioFile=null,approval;const pos=[];
  for(const a of rawArgs){
-   if(a==='--video') video=true;
+   if(a.startsWith('--skills=')) approval=a.slice('--skills='.length);
+   else if(a==='--video') video=true;
    else if(a.startsWith('--audio=')) audioFile=path.resolve(a.slice('--audio='.length));
    else pos.push(a);
  }
+ const {authorizeExport}=await import('../../core/engine.mjs');
+ const proof=approval ? JSON.parse(fs.readFileSync(approval==='-'?0:approval,'utf8')) : null;
+ authorizeExport([{adapter:'visual-canvas2d',operation:'film'}],proof);
  let [film,dest]=pos;
  assert(film&&dest,'node export.cjs film.html yeni-klasor [--video] [--audio=ses.wav]');
  film=fs.realpathSync(film);dest=path.resolve(dest);assert(!fs.existsSync(dest),'Yeni bir çıktı dizini seçin.');
@@ -217,10 +221,10 @@ async function run(){
  assert.equal(errors.length,0,errors.join('\n'));save('manifest.json',JSON.stringify(plan,null,2));
  // Quality gate: a mediocre film must NOT ship as "done".
  const gate=path.join(path.resolve(__dirname,'..','..'),'scripts','quality-gate.mjs');
- if(video&&fs.existsSync(gate)&&(process.env.QUALITY_GATE||'strict')!=='off'){
+ if(video){
    const gr=spawnSync(process.execPath,[gate,dest],{encoding:'utf8',windowsHide:true});
    console.log(((gr.stdout||'')+(gr.stderr||'')).trim());
-   if(gr.status!==0){console.error('KALİTE KAPISI: film reddedildi. (QUALITY_GATE=off ile atlanabilir)');process.exitCode=3}
+   if(gr.status!==0) throw Error('KALİTE KAPISI: film reddedildi.')
  }
  save('index.html',require('./board.cjs')(plan,video));console.log('OK',dest)
  } finally {await browser.close()}
