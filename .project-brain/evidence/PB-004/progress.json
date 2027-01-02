@@ -1,14 +1,14 @@
 {
   "protocol": 1,
-  "next": "v16p: vary seeded bough orientation, spacing and length with same lighting and timing. Compare tonal form against v16o. Then improve P04 refusal gesture, basket grip and P05 passing action, subtitles, and audio ambience. Keep serial reviews.",
-  "failing": "v16o tone 5.056 < 5.8. Film rejected. Light continuity passes but sky changes locally at 345/346. Four critiques recorded.",
-  "dirty": "exp-v16o checkpoint",
+  "next": "v16q: fix physical grip in Cinema.drawHuman and make P04 refusal readable by gaze and a restrained gesture. Preserve carried prop, elbow contact, world scale, mix, and all gates. Then P05 passing, P02/P04/P06 tangents, subtitle contrast and audio cues.",
+  "failing": "v16p film rejected: 5.101 < 5.8. Lighting 48.194 < 50. Blind forest preference B; see Notes. Four-adapter and device checks open.",
+  "dirty": "exp-v16p experimental checkpoint",
   "strategy": "",
-  "attempt": "3c46c55cf6437973",
+  "attempt": "ce478586600afb08",
   "repeats": 1,
-  "contract": "1465a6ac13b830b4",
+  "contract": "dc7ef7a47aa28b35",
   "usage": {
-    "checks": 4,
-    "seconds": 240.906
+    "checks": 5,
+    "seconds": 299.875
   }
 }

@@ -812,6 +812,35 @@
     paintNeedleCard(ctx, (x0 + x1) * 0.5, (y0 + y1) * 0.5, Math.hypot(dx, dy) * 0.95, spread * 1.2, ang * 0.15, pal, seed);
   }
 
+  // Project independently spaced boughs onto either side of the trunk.
+  // Geometry has its own seed stream so changes to brushwork cannot move it.
+  function coniferBranches(x, baseY, h, w, lean, seed) {
+    const random = typeof root.rng === 'function' ? root.rng(seed + 9829) : Math.random;
+    const count = (h < 78 ? 5 : 8) + Math.floor(random() * 3);
+    const fullness = 0.85 + random() * 0.28;
+    const droop = 0.09 + random() * 0.17;
+    const branches = [];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.04 + random() * 0.90) / count;
+        const height = 0.21 + t * 0.73;
+        const depth = random();
+        const reach = w * (0.55 - 0.44 * t) * (0.68 + 0.46 * random());
+        const slope = droop + (random() - 0.5) * 0.39 - 0.23 * t;
+        branches.push({
+          ax: x + lean * height,
+          ay: baseY - h * height,
+          dx: side * reach,
+          dy: reach * slope,
+          breadth: h * (0.14 - t * 0.066) * fullness * (0.72 + random() * 0.48),
+          depth,
+          key: seed + (side < 0 ? 400 : 600) + i * 7,
+        });
+      }
+    }
+    return branches.sort((a, b) => a.depth - b.depth);
+  }
+
   /**
    * Painterly conifer built from layered asymmetric gouache bough clusters
    * over a tapering trunk that disappears inside the upper crown.
@@ -837,30 +866,38 @@
       [x + tw * 1.0 + lean * 0.2, baseY - h * 0.24], [x + tw * 1.75, baseY + 6],
     ], trunkCol, { seed: seed + 1, lightDir, inkWidth: distant ? 0.45 : 0.85, inkAlpha: 0.40, hatchAlpha: 0.10, hatchGap: 5.0, wobAmp: 0.30 });
 
-    const tiers = distant ? 5 : 8;
-    for (let i = 0; i < tiers; i++) {
-      const t = i / Math.max(1, tiers - 1);
-      const trunkX = x + lean * (0.2 + t * 0.78);
-      const by = baseY - h * (0.19 + t * 0.73);
-      const reach = w * (0.56 - t * 0.44) * (0.86 + R() * 0.26);
-      const ch = h * (0.13 - t * 0.045) * (0.88 + R() * 0.24);
-      // Dark inner bough core for depth
-      paintNeedleCard(ctx, trunkX + (R() - 0.5) * reach * 0.18, by + ch * 0.10,
-        reach * 1.55, ch * 1.05, (R() - 0.5) * 0.14, { deep, mid: deep, lit: mid, needle: mid }, seed + 40 + i * 7);
-      // Side sweeping bough tufts (asymmetric left/right)
-      for (const side of [-1, 1]) {
-        const cx = trunkX + side * reach * (0.50 + R() * 0.22);
-        const cy = by + ch * (0.08 + R() * 0.18);
-        const bPal = side < 0
-          ? { deep: colorMix(deep, mid, 0.25), mid, lit, needle: lit }
-          : { deep, mid: colorMix(mid, deep, 0.35), lit: mid, needle };
-        paintNeedleCard(ctx, cx, cy, reach * (0.88 + R() * 0.26), ch * (0.85 + R() * 0.25),
-          side * (0.12 + R() * 0.18), bPal, seed + 80 + i * 13 + side);
-      }
-      // Sunlit center highlight bough
-      if (i > 0) {
-        paintNeedleCard(ctx, trunkX - reach * 0.14, by - ch * 0.12, reach * 0.92, ch * 0.76,
-          -0.08 + (R() - 0.5) * 0.16, clusterPal, seed + 160 + i * 9);
+    // Light travels from the supplied key direction. Shaded branches get
+    // reflected light, with fewer bright accents on their outer needles.
+    const shade = colorMix(deep, '#132325', 0.36);
+    const planes = [
+      { deep: shade, mid: deep, needle: mid, lit: colorMix(mid, lit, 0.18) },
+      { deep: shade, mid, needle, lit: colorMix(mid, lit, 0.72) },
+      { deep, mid, needle: lit, lit: colorMix(lit, '#f3d996', 0.23) },
+    ];
+    const branches = coniferBranches(x, baseY, h, w, lean, seed);
+    for (const { ax, ay, dx, dy, breadth, depth, key } of branches) {
+      const side = Math.sign(dx);
+      const exposed = side * lightDir[0] > 0;
+      const sun = exposed ? 2 : 1;
+      const tilt = Math.atan2(dy, Math.abs(dx)) * side;
+      const span = Math.hypot(dx, dy);
+      // A continuous stem connects the gapped sprays to the tapered trunk.
+      ctx.save();
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = Math.max(0.65, breadth * 0.105);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(ax + dx * 0.46, ay + dy * 0.72, ax + dx * 0.94, ay + dy);
+      ctx.stroke();
+      ctx.restore();
+      paintNeedleCard(ctx, ax + dx * 0.30, ay + dy * 0.38,
+        span * 0.88, breadth, tilt, planes[depth > 0.68 ? 1 : 0], key);
+      paintNeedleCard(ctx, ax + dx * 0.76, ay + dy * 0.84,
+        span * 0.74, breadth * 0.78, tilt * 0.75, planes[depth < 0.24 ? 0 : sun], key + 1);
+      if (!distant && depth > 0.32) {
+        paintNeedleCard(ctx, ax + dx * 0.46, ay + dy * 0.54 - breadth * 0.24,
+          span * 0.56, breadth * 0.63, tilt - side * 0.24, planes[sun], key + 2);
       }
     }
     // Soft organic tapered apex
@@ -1772,6 +1809,7 @@
   }
 
   root.Cinema = {
+    layout: { coniferBranches },
     pchip,
     gaitBiped,
     gaitStones,

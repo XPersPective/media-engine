@@ -1,8 +1,8 @@
 {
-  "contract": "1465a6ac13b830b4",
-  "epoch": "84d389046864f3f1",
+  "contract": "dc7ef7a47aa28b35",
+  "epoch": "070942e85ff66337",
   "independent": false,
   "intent": "bbb778bc1e6b74be",
-  "note": "v16o verify current render with same quality gate, exact cuts and first audio stream comparison",
+  "note": "v16p current forest comparison, same 4 checks and rejection thresholds as v16o",
   "protocol": 1
 }
