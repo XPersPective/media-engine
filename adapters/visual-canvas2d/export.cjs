@@ -99,9 +99,10 @@ function lintDeterminism(src){
 
 async function run(){
  const rawArgs=process.argv.slice(2);
- let video=false,audioFile=null,approval;const pos=[];
+ let stills,video=false,audioFile=null,approval;const pos=[];
  for(const a of rawArgs){
    if(a.startsWith('--skills=')) approval=a.slice('--skills='.length);
+   else if(a.startsWith('--stills=')) stills=a.slice(9).split(',').map(Number);
    else if(a==='--video') video=true;
    else if(a.startsWith('--audio=')) audioFile=path.resolve(a.slice('--audio='.length));
    else pos.push(a);
@@ -127,6 +128,14 @@ async function run(){
  assert(!err,err);validate(plan);assert.deepEqual([plan.frames,plan.fps,plan.width,plan.height],[n,fps,w,h]);
  const save=(f,data)=>fs.writeFileSync(path.join(dest,f),data);
  const frame=async i=>png(await page.evaluate(i=>{window.__drawFrame(i);return document.getElementById('c').toDataURL('image/png')},i));
+ if(stills){
+  assert(!video && stills.length<=64 && stills.every(i=>Number.isInteger(i)&&i>=0&&i<n),'Invalid still preview');
+  fs.mkdirSync(dest,{recursive:true});
+  for(const i of stills)save('frame-'+i+'.png',await frame(i));
+  assert.equal(errors.length,0,errors.join('\n'));
+  save('preview.json',JSON.stringify({previewOnly:true,stills,fps,w,h}));
+  return;
+ }
  fs.mkdirSync(path.join(dest,'refs'),{recursive:true});
  save('film.html',inlineEngineScripts(fs.readFileSync(film,'utf8'),film));
  save('film.source.html',fs.readFileSync(film,'utf8'));

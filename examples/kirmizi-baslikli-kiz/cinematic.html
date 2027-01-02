@@ -606,11 +606,12 @@ const COTTAGE_CAM = { min: 300, max: 560 };
 const HOUSE = { x: 1220, y: 432, door: -108, lantern: -170, window: 92 };
 // Beş taş basamağın merkezleri dünya koordinatında; zemin eğrisi bunların
 // ÜZERİNDEN geçer, ayaklar taşın üst yüzeyine oturur.
-const COTTAGE_STONES = [[520, 508], [646, 490], [764, 472], [876, 455], [982, 442]];
+const COTTAGE_STONES = [[814, 466], [848, 460], [882, 454], [916, 448], [950, 442]];
+// The final short placement closes the stance without teleporting either foot.
+const COTTAGE_PATH = [...COTTAGE_STONES, [984, 440], [1018, 440], [1052, 440], [1086, 440], [1095, 440]];
 const COTTAGE_GROUND_TABLE = [
   [-320, 564], [-40, 542], [180, 525], [380, 513], [520, 508],
-  [646, 490], [764, 472], [876, 455], [982, 442], [1070, 434],
-  [1260, 432], [1700, 430], [2600, 428],
+  ...COTTAGE_PATH, [1260, 432], [1700, 430], [2600, 428],
 ];
 function cottageGroundY(wx) {
   const T = COTTAGE_GROUND_TABLE;
@@ -819,33 +820,16 @@ function buildCottageLayers() {
     COTTAGE_STONES.forEach((st, idx) => {
       const sx = X(st[0]);
       const sy = st[1];
-      // yumuşak toprak gölgesi (alçak profil)
-      const sg = c.createRadialGradient(sx + 2, sy + 6, 3, sx + 2, sy + 6, 48);
-      sg.addColorStop(0, 'rgba(6,10,12,0.48)');
-      sg.addColorStop(0.55, 'rgba(6,10,12,0.20)');
-      sg.addColorStop(1, 'rgba(6,10,12,0)');
-      c.save();
-      c.fillStyle = sg;
+      // The flat top is the same surface used by the ankle solver.
+      Cinema.paint.mass(c, [[sx-16,sy+1],[sx+16,sy+1],[sx+14,sy+9],[sx-13,sy+10]],
+        '#514b43', {seed: 9000+idx, inkWidth: 0.6});
+      c.fillStyle = idx % 2 ? '#958c7d' : '#aaa08b';
       c.beginPath();
-      c.ellipse(sx + 2, sy + 6, 50, 11, 0, 0, TAU);
-      c.fill();
-      c.restore();
-      Cinema.paint.stone(c, sx, sy - 2, 42 + (idx % 2) * 4, 11 + (idx % 3), 9000 + idx * 7, {
-        color: idx % 2 ? '#8f887c' : '#9a9286', lightDir: LD, rimColor: '#ffd9a0', moss: true,
-      });
-      // taşın ön/kenar dibine sokulan otlar (toprağa gömülü hissi)
-      paintGrassTuft(c, sx - 28, sy + 4, 0.55, 9100 + idx * 3, '#52703b');
-      paintGrassTuft(c, sx + 22, sy + 5, 0.48, 9110 + idx * 3, '#5f7e43');
-      // ince yüzey çatlağı
-      strokeBatch(c, [
-        [sx - 24, sy - 4, sx - 12, sy - 6, sx - 2, sy - 3],
-        [sx + 8, sy - 5, sx + 18, sy - 6, sx + 24, sy - 3],
-      ], '#3f3d38', 1.2, 0.42, 9120 + idx * 3);
+      c.moveTo(sx-16,sy); c.lineTo(sx-12,sy-4); c.lineTo(sx+12,sy-4);
+      c.lineTo(sx+16,sy); c.lineTo(sx+13,sy+3); c.lineTo(sx-14,sy+3);
+      c.closePath(); c.fill();
+      paintGrassTuft(c, sx-15, sy+7, 0.32, 9100+idx, '#52703b');
     });
-    // son taş sundurma tahtasına değsin (kopukluk kalmasın)
-    Cinema.paint.mass(c, [
-      [X(986), 436], [X(1010), 428], [X(1030), 430], [X(1046), 438], [X(986), 448],
-    ], '#4a3629', { seed: 9130, inkWidth: 1.1, inkAlpha: 0.5, hatchAlpha: 0.2 });
     layers.push(L);
   }
 
@@ -1507,7 +1491,7 @@ window.__drawFrame = function (f) {
   } else {
     // ============ P06 — Taş Basamaklar ve Kavuşma (14.42s–18.00s) ============
     const u = (f - 346) / (FRAMES - 1 - 346);
-    const camX = lerp(300, 520, easeIO(u));
+    const camX = lerp(500, 550, easeIO(u));
     const zoom = lerp(1.04, 1.20, easeIO(u));
     const panY = lerp(0, 14, u);
     const lantern = 0.9 + 0.1 * Math.sin(t * 4.4);
@@ -1575,24 +1559,10 @@ window.__drawFrame = function (f) {
       smile: 0.52, browMood: -0.12, gazeX: 0.6,
     });
     // kız: çayırdan taşlara, sonra sundurmaya (sakin, doğal yürüyüş temposu)
-    const stones = COTTAGE_STONES.map(([sx, sy]) => [sx, sy]);
-    let gGait;
-    if (u < 0.14) {
-      const w = lerp(430, 520, easeIO(u / 0.14));
-      gGait = Cinema.gaitBiped({
-        worldX: w, originX: 430, groundY: cottageGroundY,
-        facing: 1, scale: 0.62, legLen: 82, moving: 1,
-      });
-    } else if (u < 0.84) {
-      const prog = ((u - 0.14) / 0.70) * (COTTAGE_STONES.length - 1);
-      gGait = Cinema.gaitStones(stones, prog, { facing: 1, scale: 0.62, legLen: 82, clearance: 7 });
-    } else {
-      const w = lerp(982, 1104, easeIO((u - 0.84) / 0.16));
-      gGait = Cinema.gaitBiped({
-        worldX: w, originX: 982, groundY: cottageGroundY,
-        facing: 1, scale: 0.62, legLen: 82, moving: 1 - smoothstep(0.60, 1.0, (u - 0.84) / 0.16),
-      });
-    }
+    const progress = Math.min(1, u / 0.95) * (COTTAGE_PATH.length - 1);
+    const gGait = Cinema.gaitStones(COTTAGE_PATH, progress, {
+      facing: 1, scale: 0.62, legLen: 82, clearance: 14,
+    });
     Cinema.drawHuman(ctx, gGait, {
       ...GIRL_BASE, t, basket: true, rimColor: '#ffcf8c',
       smile: 0.46, browMood: -0.10, gazeX: 0.5,

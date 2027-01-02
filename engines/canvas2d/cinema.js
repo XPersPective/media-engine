@@ -167,46 +167,47 @@
     const facing = opts.facing ?? 1;
     const scale = opts.scale ?? 1;
     const legLen = (opts.legLen ?? 84) * scale;
-    const maxP = Math.max(0, stones.length - 1);
-    const p = clampN(progress, 0, maxP);
-    const idx = Math.min(maxP, Math.floor(p));
-    const u = p - idx;
-    const arrived = p >= maxP - 0.02;
-    const swingU = smoothstep(0.10, 0.88, u);
-    const getStone = (i) => stones[clampN(i, 0, maxP)];
-    const clearance = (opts.clearance ?? 13) * scale;
-
-    const makePlanted = (pt, rollDeg = 0) => ({
-      x: pt[0], y: pt[1], groundY: pt[1],
-      angle: rollDeg * DEG * facing, contact: 1, lift: 0,
-    });
-    const makeSwing = (fromPt, toPt, su) => {
-      const x = mixN(fromPt[0], toPt[0], su);
-      const gy = mixN(fromPt[1], toPt[1], su);
-      const sinV = Math.max(0, Math.sin(PI * Math.pow(clamp01(su), 0.82)));
-      const lift = clearance * Math.pow(sinV, 1.5);
-      const ang = mixN(24, -14, su) * DEG * facing;
-      return { x, y: gy - lift, groundY: gy, angle: ang, contact: su < 0.08 || su > 0.92 ? 0.8 : 0, lift };
-    };
-
-    let nearFoot, farFoot;
-    if (arrived) {
-      const last = getStone(maxP);
-      nearFoot = makePlanted([last[0] + 7 * scale * facing, last[1]], 0);
-      farFoot  = makePlanted([last[0] - 8 * scale * facing, last[1]], 0);
-    } else if (idx % 2 === 0) {
-      farFoot  = makePlanted(getStone(idx), smoothstep(0.55, 1.0, u) * 18);
-      nearFoot = makeSwing(getStone(Math.max(0, idx - 1)), getStone(Math.min(maxP, idx + 1)), swingU);
-    } else {
-      nearFoot = makePlanted(getStone(idx), smoothstep(0.55, 1.0, u) * 18);
-      farFoot  = makeSwing(getStone(Math.max(0, idx - 1)), getStone(Math.min(maxP, idx + 1)), swingU);
+    const maxP = stones.length - 1;
+    const reach = Math.max(24 * scale, legLen - 13 * scale);
+    if (maxP < 1 || !(scale > 0 && legLen > 0) || !Number.isFinite(progress))
+      throw Error('Invalid stepping path');
+    for (let i = 0; i <= maxP; i++) {
+      const [x, y] = stones[i];
+      if (!Number.isFinite(x) || !Number.isFinite(y) ||
+          (i && Math.hypot(x - stones[i-1][0], y - stones[i-1][1]) > reach))
+        throw Error('Unreachable walking step ' + i + ': revise landing positions');
     }
-
-    const moving = arrived ? 0 : 1;
-    const hipX = (nearFoot.x + farFoot.x) * 0.5;
+    const p = clampN(progress, 0, maxP);
+    const idx = Math.min(maxP - 1, Math.floor(p));
+    const u = p - idx;
+    const arrived = p === maxP;
+    const swingU = smoothstep(0.06, 0.94, u);
+    const getStone = i => stones[clampN(i, 0, maxP)];
+    const clearance = (opts.clearance ?? 13) * scale;
+    const foot = (from, to, phase) => {
+      const x = mixN(from[0], to[0], phase);
+      const groundY = mixN(from[1], to[1], phase);
+      const contact = phase === 0 || phase === 1;
+      const lift = contact ? 0 : clearance * Math.sin(PI * phase);
+      return { x, y: groundY - lift, groundY, angle: 0, contact: Number(contact), lift };
+    };
+    const support = foot(getStone(idx), getStone(idx), 0);
+    const swing = foot(getStone(idx - 1), getStone(idx + 1), swingU);
+    const [nearFoot, farFoot] = idx % 2 ? [support, swing] : [swing, support];
+    const moving = 1 - smoothstep(maxP - 1, maxP, p);
+    const hipX = (nearFoot.x + farFoot.x) / 2;
     const groundY = Math.max(nearFoot.groundY, farFoot.groundY);
-    const bounce = moving * (-Math.sin(swingU * PI) * 4.2 * scale);
-    const hip = [hipX, groundY - legLen * 0.935 + bounce];
+    const bounce = -Math.sin(swingU * PI) * 3 * scale;
+    // Same joint offsets as drawHuman. Lower the pelvis before either
+    // ankle exceeds the combined thigh and shin length.
+    const limit = (foot, offset) => {
+      const dx = foot.x - hipX - offset * scale * facing;
+      const dy2 = (reach - 0.15 * scale) ** 2 - dx ** 2;
+      if (!(dy2 > 0)) throw Error('Unreachable ankle');
+      return foot.y - 14 * scale - Math.sqrt(dy2);
+    };
+    const hip = [hipX, Math.max(groundY - legLen * 0.95 + bounce,
+      limit(nearFoot, 4), limit(farFoot, -4))];
     const w = PI * p;
     // Slight forward lean when stepping uphill along stones
     const nextSt = getStone(Math.min(maxP, idx + 1));

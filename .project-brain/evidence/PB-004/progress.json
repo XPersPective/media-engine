@@ -1,10 +1,10 @@
 {
   "protocol": 1,
-  "next": "v16r: show P04 to P05 passing action. Review elbow and thumb. Share all six audio MP4 previews, gallery and full film on each revision.",
-  "failing": "v16q 8/10 rejected for tone 5.098 < 5.8. Independent still review grip 3 to 8, pose 6 to 7. Full film 432 frames plus six clips verified with audio. Further reviewers pending.",
-  "dirty": "v16q checkpoint",
+  "next": "v16r user override: still-first. Add protected frame-only preview, physical feasibility to common and Canvas rules. Fix P06 unreachable steps with shared landing geometry, gait bounds and dense limb tests, review before video.",
+  "failing": "v16q 106-126 gaps versus leg length 50.84. Static call detection cannot verify contact.",
+  "dirty": "",
   "strategy": "",
-  "attempt": "b3cc9ebbfa1e1b23",
+  "attempt": "c532d90e2143b965",
   "repeats": 1,
   "contract": "b9ba174fe0505f4c",
   "usage": {
