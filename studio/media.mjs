@@ -62,7 +62,7 @@ export async function connect(directory) {
       const doc = await tool('media_protocol', { id: p.id })
       // Story-animatic is the contract the generating model MUST read in full:
       // truncating it silently drops the rig stack, camera and export rules.
-      const docBudget = p.id === 'story-animatic' ? 16000 : 3200
+      const docBudget = p.id === 'story-animatic' ? 24000 : 8000
       if (doc?.text) protocolDocs[p.id] = doc.text.slice(0, docBudget)
       if (p.id === 'story-animatic') {
         for (const ref of ['references/direction.md', 'references/acceptance.md']) {

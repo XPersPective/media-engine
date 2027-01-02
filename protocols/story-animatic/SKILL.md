@@ -19,17 +19,19 @@ Bu sürüm v2 "tanım" ile yetinmez: **sayısal, ölçülebilir kurallar** getir
 7. **Doğrulanmamış teslim**: `node scripts/quality-gate.mjs <çıktı>` `VERDICT: PASS` vermeden film "bitti" sayılmaz.
 8. **Kırık artefakt**: teslim edilen `film.html` başka bir klasöre kopyalandığında da çalışmalı (motor betikleri gömülü).
 
-## 0.5. Anatomik ve Mekânsal Oran Anayasası (Tüm Adaptörler & MCP Çağrıları İçin Zorunlu)
+## 0.5. Evrensel Film ve Sinema Anayasası (Tüm Adaptörler, Alt Ajanlar & MCP İçin Zorunlu)
 
-Bu kurallar yalnızca `visual-canvas2d` için değil; `visual-charai`, `visual-threejs`, `visual-hybrid`, `visual-blender` ve **gelecekte eklenecek her adaptör** ile MCP üzerinden bağlanan her yapay zekâ için bağlayıcı ana anayasadır. Her adaptör, kendi yerel beceri dosyasına ek olarak bu maddelere uymak zorundadır:
+Bu bölüm tek bir hikâyeye, türe veya karaktere özel değildir. Mevcut ve **gelecekte eklenecek her adaptör**, her alt ajan ve MCP/HTTP/CLI üzerinden bağlanan her yapay zekâ, kendi adaptörüne özel beceri dosyasına ek olarak bu genel anayasayı **okumak ve uymak zorundadır**:
 
-1. **Kafa/gövde oranı (`character_scale`):** Çocuk/masal insan figürleri ~4.5–5.5 kafa boyu aralığında çizilir; kask gibi şişkin başlık veya chibi/bobblehead kafa yasaktır.
-2. **Çocuk/yetişkin oranı:** Çocuk karakter, yetişkin/büyükanne karakterin yaklaşık **%68–78** boyunda olmalıdır; yanında minyatür figür veya eşit boyda kukla olamaz.
-3. **Hayvan/insan oranı:** Orman kurdu gibi dört ayaklı avcılar omuzda insanın bel–göğüs hizasında kalır; dev dinozor/oyuncak boyutunda ya da cüce tilki/sosis görünümünde olamaz.
-4. **Mekân/aktör (kapı & saçak) oranı:** Aktörler kapı kemerinin içinde rahatça sığmalı; kapı yüksekliği yetişkin aktör başının üstünde en az **%20–30** boşluk (headroom) bırakmalı, kafa saçak/çatıya çarpmamalıdır.
-5. **Duruş & ağırlık (`character_stance`):** Ayakta duran karakter dik ve dengeli basar (çömelmiş/bükük diz yok). Yürüyüşte bir ayak yere düz basıp ağırlık taşır, diğer ayak doğal itiş kavisiyle kalkar (90° kaz adımı yok). Her çizme/pati altında zemine oturan yumuşak temas gölgesi bulunur; dev tek parça oval gölge tabağı yasaktır.
-6. **Özne görünürlüğü ve keskinlik:** Ön plan yaprak/sis/prop karakterin gövdesini, sepetini veya ayaklarını kapatamaz; odak karakterler istem dışı `blur()` ile bulanıklaştırılamaz.
-7. **Çift katmanlı skill zorunluluğu:** Her üretim isteği önce bu genel anayasayı (`story-animatic/SKILL.md`), ardından ilgili adaptörün özel talimatlarını birlikte uygular. Teslim öncesi bağımsız bir **kör eleştirmen** tarafından `character_scale`, `character_stance`, `painterly_craft` ve `composition_and_framing` boyutları puanlanır; puan ilerlemesi `.project-brain/` planına işlenir.
+1. **Evrensel Ölçek ve Oran Tutarlılığı (`scale_coherence`):** İnsan, hayvan, bitki, eşya, araç ve mimari yapı gibi sahnedeki **her obje**, gerçekçi veya bilinçli olarak seçilmiş stilize fiziksel referansa göre birbiriyle tutarlı ölçekte olmalıdır (kullanıcı açıkça abartılı/sürreal ölçek istemedikçe). Kapı, pencere, masa ve geçiş açıklıkları onları kullanan aktörlere yeterli baş ve hareket boşluğu (headroom/clearance) bırakmalıdır.
+2. **Duruş, Ağırlık ve Fiziksel Temas (`stance_and_grounding`):** Yerde duran veya hareket eden her özne zemine sağlam oturmalı, ağırlık merkezini taşımalı ve kendi temas gölgesine sahip olmalıdır. Nesne–zemin, aktör–basamak veya uzuv–tutamaç arasında yüzen boşluk, kesme (clipping) veya tek parça dev gölge tabağı yasaktır.
+3. **Hikâye, Kurgu ve Süreklilik (`narrative_and_editing`):** Her video anlaşılır bir anlatı ritmine (giriş → gelişme/çatışma → sonuç) sahip olmalıdır. Planlar arası eksen, bakış yönü, ışık yönü ve renk paleti sürekliliği korunur; kamera hareketi anlatıya hizmet eder; diyalog varsa ses–dudak senkronu zorunludur.
+4. **Görsel İşçilik ve Katman Bütünlüğü (`craft_and_consistency`):** Tüm sahne katmanları tek bir tutarlı sanat/malzeme dilini konuşmalıdır. Düz geometrik klipart, istenmeyen tel kafes/ızgara dikişi, kamuflaj lekeli dolgu, kopuk eklem dikişi ve yapay global çizik filtreleri yasaktır. Ön plan unsurları veya odak dışı bulanıklık (`blur`), ana öznenin siluetini, yüzünü veya kritik eşyasını kapatamaz.
+5. **Erişilebilirlik, Determinizm ve Taşınabilirlik (`delivery_and_accessibility`):** Altyazılar güvenli alanda (title-safe) yüksek kontrastla okunabilir olmalıdır. Çıktı deterministik/tekrarlanabilir üretilmeli ve başka ortama taşındığında bağımsız çalışmalıdır.
+6. **Çift Katmanlı Zorunlu Okuma ve Ders Yükseltme Kuralı (`mandatory_constitution`):**
+   - **Okuma zorunluluğu:** Motora bağlanan her yapay zekâ ve her alt ajan, üretime başlamadan önce (a) bu **evrensel anayasayı** ve (b) kullanıyorsa ilgili **adaptörün özel `SKILL.md` talimatını** birlikte okumak ve uygulamak zorundadır.
+   - **Ders yükseltme:** Araştırmadan, kör eleştiriden veya başarısız render analizinden çıkan her yeni kural; tüm adaptörlere genelleştirilebiliyorsa **bu evrensel anayasaya**, yalnızca tek bir adaptöre özelse o **adaptörün kendi skill dosyasına** yazılır.
+   - **Sürekli kör eleştiri:** Önemli her görsel tur, kodu görmeyen bağımsız bir eleştirmen tarafından `scale_coherence`, `stance_and_grounding`, `craft_and_consistency` ve `composition_and_framing` boyutlarında puanlanır; sonuçlar `.project-brain/` planına, commit ve git tag ile kaydedilir.
 
 ## 1. Zorunlu Motor Yığını ve Hazır Rigler (`engines/canvas2d/`)
 
