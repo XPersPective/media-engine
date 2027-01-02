@@ -107,8 +107,8 @@
     const cycle = opts.phase !== undefined ? opts.phase : (dist / Math.max(1, stride));
     const w = TAU * cycle;
 
-    const nearF = bipedFootAt(cycle, { stride, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
-    const farF  = bipedFootAt(cycle + 0.5, { stride, clearance: (opts.clearance ?? 14) * scale, duty: opts.duty ?? 0.61 });
+    const nearF = bipedFootAt(cycle, { stride, clearance: (opts.clearance ?? 8) * scale, duty: opts.duty ?? 0.61 });
+    const farF  = bipedFootAt(cycle + 0.5, { stride, clearance: (opts.clearance ?? 8) * scale, duty: opts.duty ?? 0.61 });
 
     const restNearX = 8 * scale * facing;
     const restFarX  = -10 * scale * facing;
@@ -1129,12 +1129,15 @@
     const blinkCycle = (t + (seed % 7) * 0.41) % 3.7;
     const blink = blinkCycle > 3.55 ? Math.sin(((blinkCycle - 3.55) / 0.15) * PI) : 0;
 
-    // Ground cast shadow
+    // Soft feathered ground contact shadow beneath feet (never a sharp floating oval)
     const baseY = Math.max(gait.nearFoot.groundY, gait.farFoot.groundY);
     ctx.save();
-    ctx.fillStyle = 'rgba(14,18,14,0.24)';
+    const shG = ctx.createRadialGradient(hip[0], baseY + 1 * sc, 2 * sc, hip[0], baseY + 1 * sc, 30 * sc);
+    shG.addColorStop(0, 'rgba(14,18,14,0.34)');
+    shG.addColorStop(1, 'rgba(14,18,14,0)');
+    ctx.fillStyle = shG;
     ctx.beginPath();
-    ctx.ellipse(hip[0] - lightDir[0] * 26 * sc, baseY + 2 * sc, 36 * sc, 7.5 * sc, 0, 0, TAU);
+    ctx.ellipse(hip[0] - lightDir[0] * 10 * sc, baseY + 1 * sc, 30 * sc, 6.5 * sc, 0, 0, TAU);
     ctx.fill();
     ctx.restore();
 
@@ -1146,8 +1149,8 @@
       hip[1] - Math.cos(lean) * torsoH + breath * 0.6,
     ];
     const headPos = [
-      shoulder[0] + Math.sin(lean * 0.5) * 26 * sc + f * 2 * sc,
-      shoulder[1] - 26 * sc + breath * 0.4,
+      shoulder[0] + Math.sin(lean * 0.5) * 23 * sc + f * 1.5 * sc,
+      shoulder[1] - 23 * sc + breath * 0.4,
     ];
 
     const solve = typeof root.solveLimb === 'function'
@@ -1349,7 +1352,7 @@
     ctx.save();
     ctx.translate(headPos[0], headPos[1]);
     ctx.rotate(gait.headPitch || 0);
-    paintFace(ctx, { x: 0, y: 0, scale: sc * 0.96, facing: f, skin, eyeColor, viseme, smile, blink, browMood, gazeX, gazeY, lines: ageLines, seed: seed + 35 });
+    paintFace(ctx, { x: 0, y: 0, scale: sc * 0.82, facing: f, skin, eyeColor, viseme, smile, blink, browMood, gazeX, gazeY, lines: ageLines, seed: seed + 35 });
     // Front hair fringe
     const hairTop = [
       [-17 * f * sc, -4 * sc], [-15 * f * sc, -21 * sc], [2 * f * sc, -24 * sc],
@@ -1357,26 +1360,26 @@
     ];
     paintMass(ctx, hairTop, hair, { seed: seed + 36, lightDir, inkWidth: 1.2, hatchAlpha: 0.18 });
 
-    // Fitted fairytale hood over head!
+    // Softly draped fairytale cloth hood hugging the head (no oversized helmet bulge)
     if (hood) {
       const hoodPts = [
-        [-20 * f * sc, 14 * sc], [-26 * f * sc, 2 * sc], [-27 * f * sc, -12 * sc],
-        [-18 * f * sc, -26 * sc], [-4 * f * sc, -32 * sc], [10 * f * sc, -28 * sc],
-        [20 * f * sc, -16 * sc], [16 * f * sc, -8 * sc], [8 * f * sc, -16 * sc],
-        [-6 * f * sc, -14 * sc], [-14 * f * sc, 4 * sc], [-4 * f * sc, 16 * sc],
-        [-16 * f * sc, 20 * sc],
+        [-17 * f * sc, 12 * sc], [-21 * f * sc, 0 * sc], [-21 * f * sc, -12 * sc],
+        [-13 * f * sc, -22 * sc], [-1 * f * sc, -25 * sc], [10 * f * sc, -21 * sc],
+        [14 * f * sc, -13 * sc], [11 * f * sc, -9 * sc], [3 * f * sc, -14 * sc],
+        [-7 * f * sc, -11 * sc], [-12 * f * sc, 4 * sc], [-5 * f * sc, 13 * sc],
+        [-13 * f * sc, 16 * sc],
       ];
-      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor, hatchAlpha: 0.22, inkWidth: 1.15, corner: 1.8 });
+      paintMass(ctx, hoodPts, hood, { seed: seed + 38, lightDir, rimColor: null, hatchAlpha: 0.14, inkWidth: 0.9, inkAlpha: 0.5, corner: 1.9 });
       paintMass(ctx, [
-        [-15 * f * sc, 8 * sc], [-19 * f * sc, -6 * sc], [-8 * f * sc, -20 * sc],
-        [5 * f * sc, -16 * sc], [-1 * f * sc, 0 * sc], [-10 * f * sc, 12 * sc],
+        [-13 * f * sc, 7 * sc], [-16 * f * sc, -5 * sc], [-7 * f * sc, -16 * sc],
+        [3 * f * sc, -13 * sc], [-2 * f * sc, 0 * sc], [-9 * f * sc, 10 * sc],
       ], colorMix(hood, '#4a0c12', 0.28), { seed: seed + 37, lightDir, inkWidth: 0, hatchAlpha: 0.08, corner: 1.7 });
       dryBrush(ctx, [
-        [-18 * f * sc, -8 * sc], [-8 * f * sc, -22 * sc], [8 * f * sc, -18 * sc],
-      ], colorMix(hood, '#f0c8b0', 0.18), 3.2 * sc, { seed: seed + 46, alpha: 0.22, bristles: 3 });
+        [-15 * f * sc, -7 * sc], [-6 * f * sc, -18 * sc], [6 * f * sc, -15 * sc],
+      ], colorMix(hood, '#f0c8b0', 0.18), 2.8 * sc, { seed: seed + 46, alpha: 0.22, bristles: 3 });
       dryBrush(ctx, [
-        [-20 * f * sc, 4 * sc], [-22 * f * sc, -10 * sc], [-12 * f * sc, -24 * sc],
-      ], colorMix(hood, '#3a0c10', 0.36), 3.6 * sc, { seed: seed + 47, alpha: 0.28, bristles: 3 });
+        [-17 * f * sc, 3 * sc], [-18 * f * sc, -9 * sc], [-10 * f * sc, -20 * sc],
+      ], colorMix(hood, '#3a0c10', 0.36), 3.0 * sc, { seed: seed + 47, alpha: 0.26, bristles: 3 });
     }
     ctx.restore();
 
@@ -1458,10 +1461,7 @@
     ctx.save();
     ctx.globalAlpha *= alpha;
 
-    ctx.fillStyle = 'rgba(12,16,14,0.30)';
-    ctx.beginPath();
-    ctx.ellipse(gait.worldX, gait.groundY + 2 * sc, 58 * sc, 8 * sc, 0, 0, TAU);
-    ctx.fill();
+    // Individual paw contact shadows are drawn per-paw inside drawLeg; avoid a giant flat saucer under all 4 legs.
 
     const drawLeg = (hipPt, pawPt, col, isFront, sd) => {
       const joint = isFront
@@ -1497,7 +1497,7 @@
         right.push([chain[i][0] - nx * radii[i] + kink * 0.4, chain[i][1] - ny * radii[i]]);
       }
       paintMass(ctx, left.concat(right.reverse()), col, {
-        seed: sd, lightDir, inkWidth: 0.7, inkAlpha: 0.38, hatchAlpha: 0.10, corner: 1.7,
+        seed: sd, lightDir, inkWidth: 0, inkAlpha: 0, hatchAlpha: 0.08, corner: 2.0,
       });
       paintMass(ctx, [
         [pawPt.x - 5.8 * f * sc, pawPt.y - 4.6 * sc],
@@ -1545,7 +1545,7 @@
       [hx - 70 * f * sc, hy + 15 * sc + sw],
       [hx - 60 * f * sc, hy + 23 * sc + sw],
       [hx - 46 * f * sc, hy + 17 * sc + sw * 0.72],
-    ], colorMix(color, ruffColor, 0.58), { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 2.2 });
+    ], colorMix(color, '#6e7886', 0.35), { seed: seed + 11, inkWidth: 0, hatchAlpha: 0, corner: 2.2 });
 
     // One anatomical torso: heavy haunch, tucked loin, deep brisket (no harsh sticker rim).
     paintMass(ctx, [
@@ -1607,7 +1607,7 @@
 
     ctx.save();
     ctx.translate(sx + 20 * f * sc, sy - 20 * sc);
-    ctx.scale(f * sc * 1.16, sc * 1.16);
+    ctx.scale(f * sc * 0.98, sc * 0.98);
     ctx.rotate(-0.07 + Math.sin(t * 1.8) * 0.03 + jawOpen * 0.05);
 
     ctx.save(); ctx.rotate(-earTwitch);
