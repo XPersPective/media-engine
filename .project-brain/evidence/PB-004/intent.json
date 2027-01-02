@@ -1,8 +1,8 @@
 {
-  "contract": "b9ba174fe0505f4c",
-  "epoch": "c4946145753db49f",
+  "contract": "d3b7c4969f3a254b",
+  "epoch": "308380eb73e31e1e",
   "independent": false,
   "intent": "bbb778bc1e6b74be",
-  "note": "Same gates applied to v16q. User requests access to individual shots and full video.",
+  "note": "Shared media constitutions before example fixes, per user",
   "protocol": 1
 }

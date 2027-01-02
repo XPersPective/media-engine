@@ -9,6 +9,24 @@ function fmtSrtTime(sec){
   return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')},${String(r).padStart(3,'0')}`;
 }
 
+function validateDialogue(lines,frames){
+ assert(Array.isArray(lines),'Diyalog listesi gerekli');
+ const ids=new Set(),last=new Map();
+ for(const d of [...lines].sort((a,b)=>a.start-b.start)){
+  assert(typeof d.speaker==='string' && d.speaker.trim() && typeof d.text==='string' && d.text.trim(),'Eksik diyalog');
+  assert(Number.isInteger(d.start)&&Number.isInteger(d.end)&&d.start>=0&&d.start<d.end&&d.end<=frames,'Geçersiz diyalog aralığı');
+  if(d.id!==undefined){
+   assert(typeof d.id==='string'&&d.id.trim()&&!ids.has(d.id.trim()),'Geçersiz veya yinelenen replik kimliği');
+   ids.add(d.id.trim());
+  }
+  const key=d.speaker.trim().normalize('NFC').toLocaleLowerCase('tr');
+  const until=last.get(key)??0;
+  if(d.start<until)assert(typeof d.overlapReason==='string'&&d.overlapReason.trim().length>=4,'Aynı konuşmacının çakışan replikleri için overlapReason gerekli');
+  last.set(key,Math.max(until,d.end));
+ }
+}
+
+
 function validate(p){
  const int=Number.isInteger,seen=new Set(),refs=new Set(),valid=id=>typeof id==='string'&&/^[a-z0-9][a-z0-9_-]{0,55}$/i.test(id)&&!(/^(aux|com[0-9]|lpt[0-9]|nul|con|prn|refs)$/i.test(id));
  function check(o,list){for(const k of list)assert(typeof o?.[k]==='string'&&o[k].trim(),k+' eksik')}
@@ -33,9 +51,7 @@ function validate(p){
  for(const c of p.soundCues||[]){
   check(c,['cue']);assert(int(c.start)&&int(c.end)&&c.start>=0&&c.start<c.end&&c.end<=cursor,'Geçersiz ses aralığı')
  }
- for(const d of p.dialogue||[]){
-  check(d,['speaker','text']);assert(int(d.start)&&int(d.end)&&d.start>=0&&d.start<d.end&&d.end<=cursor,'Geçersiz diyalog aralığı')
- }
+ validateDialogue(p.dialogue??[],cursor);
  for(const r of p.adaptation||[]){
   check(r,['detail','status']);assert(['verilen','doğrulanan','yorum'].includes(r.status));
   if(r.status==='doğrulanan')check(r,['source']);
@@ -43,7 +59,7 @@ function validate(p){
  }
  return p
 }
-module.exports={validate};
+module.exports={validate,validateDialogue};
 
 function exec(name,args,cwd){
  const r=spawnSync(name,args,{cwd,encoding:'utf8',windowsHide:true});if(r.error)throw r.error;if(r.status!==0)throw Error(r.stderr);return r.stdout

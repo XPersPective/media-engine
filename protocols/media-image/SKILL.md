@@ -28,3 +28,11 @@ Stil kararını palet, aydınlık dağılımı, kenar dili, malzeme cevabı ve a
 Şüpheli bir yüzeyi sabit pozlama ve açı altında tek ışıkla incele. Yalnız bir değişkeni değiştirerek biçim, yansıma, doku ve renk dönüşümünün etkisini ayır. Her ışık kaynağının yakın yüzeyde beklenen etkisini doğrula. Bilinçli grafik düzlüğü koru. Yapay rastlantısallıkta aynı tohumla tekrar çiz, farklı tohumda siluet ve önemli işaretlerin bozulmadığını sına.
 
 Metin, veri, eylem ve arayüzün kaplayacağı alanları nihai ekranda ayrı işaretle. Kritik kesişim, eksik karakter, yanlış sayı ya da yanlış birim ret sebebidir. Grafiklerde aynı değer aynı ölçek ve tabanda aynı görsel büyüklüğü vermeli. Ölçek değişirse bunu görünür kıl.
+
+## Mekân ve sanat yönetimi kapısı
+
+- Her mekân için bir ana görünüş, yerleşim krokisi ve sabit işaretler seç. Zemin eğimi, ufuk, geçiş yolları, mimari, bitki örtüsü, uzak siluet, hava, doku ölçeği ve nesne yoğunluğunu kaydet. Aynı yerin farklı yönlerini krokiden türet. Görüş alanından çıkan bir işaretin yokluğu ile aynı konumda biçim değiştirmesini ayır.
+- Aynı dünyadaki komşu yerler ortak malzeme, biçim ve fırça ailesini paylaşır. İki yerin birleşiminde yolun çıkışıyla girişini, bitki ölçeğini, yüzey aşınmasını ve tanınabilir motifleri eşleştir. Yer değişimi amaçlıysa geçişi anlaşılır kılan bir işaret seç.
+- Görsel imzayı ana, gölge ve vurgu renk örnekleriyle, çizgi kalınlığının nesneye oranıyla, fırça yönü, kenar sertliği, gren, detay sıklığı, kontrast ve gölge yumuşaklığıyla tanımla. Aynı malzemenin aynı ışık altındaki yakın kırpımlarını yan yana getir. Günün saati değişirse ışığı değiştir, malzemenin temel rengini ve çizim dilini izinsiz değiştirme.
+- Karakter ve nesnelerin ön, yan, arka ve işlevsel uç pozlarını aynı ölçekte karşılaştır. Renk, işaret, parça bağlantıları, el veya yön tercihi, doluluk ve aşınma izlerini koru. Değişik odak uzaklıklarında görsel büyümeyi fiziksel büyüme sayma.
+- Küçültülmüş temas sayfasında biçim ve odak sırasını, birebir kırpımda yüzey ve bağlantıları, gri görüntüde değer gruplarını denetle. Özne başından çıkan dal, kaybolan uzuv, okunmayan el hareketi, gölge yönü çelişkisi veya açıklamasız teknik değişim varsa ilgili kareleri reddet.

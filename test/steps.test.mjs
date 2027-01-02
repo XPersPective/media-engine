@@ -23,3 +23,23 @@ test('P06 planted feet stay put and both ankle targets fit the leg at every subs
   }
   assert.ok(last.arrived)
 })
+
+import {createRequire} from 'node:module'
+import {documents} from '../core/skills.mjs'
+const {validateDialogue}=createRequire(import.meta.url)('../adapters/visual-canvas2d/export.cjs')
+test('film callers receive the four mandatory quality gates',()=>{
+  const docs=documents({steps:[{adapter:'visual-canvas2d',operation:'film'}]})
+  for(const [kind,heading] of Object.entries({
+    common:'Üç ölçekte oran sözleşmesi',image:'Mekân ve sanat yönetimi kapısı',
+    video:'Senaryo ve süreklilik kapısı',audio:'Söz, kimlik ve akustik süreklilik kapısı'
+  })) assert.ok(docs.find(d=>d.file==='protocols/media-'+kind+'/SKILL.md')?.text.includes(heading))
+})
+test('dialogue identity and overlap are checked independently of ordering',()=>{
+  const a={id:'one',start:0,end:20,speaker:'Kız',text:'Merhaba'}
+  const b={...a,id:'two',start:10,end:22,speaker:' KIZ '}
+  assert.throws(()=>validateDialogue([b,a],24),/overlapReason/)
+  assert.throws(()=>validateDialogue([a,{...a,start:20,end:21}],24),/kimliği/)
+  validateDialogue([a,{...b,speaker:'Yolcu'}],24)
+  validateDialogue([a,{...b,overlapReason:'Anıdaki iç ses'}],24)
+  validateDialogue([a,{...b,start:20}],24)
+})

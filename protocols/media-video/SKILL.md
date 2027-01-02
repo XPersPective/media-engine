@@ -48,3 +48,19 @@ Açıklayıcı videoda aynı kavramın görsel kimliğini koru. Önce ana iddiay
 Diyaloglu sahnede jesti sesin vurgusuna, tepkiyi dinleyenin kararına bağla. Sessiz sahnede ağırlık, çevre tepkisi, mekân sesi ve ışık eylemi açıklasın. Dış anlatıcıda söz ile görüntü birbirini tamamlasın. Her kesmede önceki duygunun yeni plana nasıl geçtiğini denetle.
 
 Eksik veya sıçrayan hareketi ayrı ara. Özne dururken yakınlaşma, parçacıklar veya hareketli arka plan oyunculuğu kanıtlamaz. Bilinçli bekleme ile kazara donmayı ayır. Bağımsız izleyiciden açıklama vermeden önce algıladığı olay sırasını iste. Bulguyu ilgili karelerde yeniden üretmeden düzeltmeye dönüştürme.
+
+## Senaryo ve süreklilik kapısı
+
+Üretimden önce olay sırası ile gösterim sırasını iki ayrı çizelgeye yaz. Her plan için zaman, yer, katılımcılar, başlangıç durumu, amaç, bilinen bilgi, eylem, engel, seçim, sonuç ve sonraki plana devredilen durumu kaydet. Öyküsüz işte kavram veya gösterilen sürecin dönüşümünü izle. Gerçek dışı dünya kendi ilan edilmiş kurallarını korumalı.
+
+- **Nedensellik.** Sonucu doğuran olay daha önce kurulmuş veya kasıtlı biçimde saklanmış olmalı. İpucunun edinilmesi, karar ve sonucu birbiriyle çelişmemeli. Açık kalan soruyu, tekrar edilen olay veya kullanımdan sonra kendiliğinden eski haline dönen nesneyi ara. Geri dönüş, düş, anlatıcı yanılgısı ve zaman atlaması için okunur bir geçiş ve dönüş noktası belirle.
+- **Bloklama.** Kesme öncesi ve sonrasında özne sırasını, bakış hedefini, hareket eksenini, kalan mesafeyi ve geçen zamanı karşılaştır. Sıra tersine dönüyorsa yanından geçişi, dönüşü veya zaman atlamasını göster. Eylemi iki kez oynatma. Bir el, kapı, araç ya da yük hareketin ortasında kaybolmamalı.
+- **Oyunculuk.** Düşüncenin değiştiği anda bakış, nefes, duruş, jest ve tepki için anlaşılır neden kur. Dinleyenin tepkisi bilgiyi aldığı andan önce başlamamalı. İzleyicinin anlaması gereken seçim yalnız replikle aktarılıyorsa sessiz provada görsel eylemi denetle. Bilinçli hareketsizliği koru.
+- **Zaman ve çevre.** Güneş yönü, hava, izler, yıpranma, ıslaklık, tüketilen miktar, giysi ve nesne sahipliği aynı zaman çizgisinde ilerler. Ön ve arka planın hızları kameranın hareketi ve derinlikle uyumlu olmalı. Ana görünüş, kesme çifti ve ortak yüzey kırpımını birlikte gözden geçir.
+- **Kurgu ve ritim.** Giriş, hazırlık, temas, karar, tepki ve çıkış karelerini yan yana koy. En kısa okuma aralığını, hızlı dönüşü, uzun beklemeyi, en dar kadrajı ve son kapanışı gerçek hızda ayrıca sına. Hareketin başı veya sonucu okunmadan kesme. Altyazı, bildirim veya oynatıcı herhangi bir kritik eylemi saklıyorsa yeniden düzenle.
+
+### Diyalog denetimi
+
+Her repliği kim söylüyor, kime, neyi biliyor, amacı ne, neye yanıt veriyor ve ardından ne değişiyor kaydıyla ilişkilendir. Konuşmacı, muhatap, isimler, hitap, kişi zamirleri, zaman kipi, sayı, yön, söz verilen eylem ve önceki iddiaları çapraz denetle. Yalan, ironi veya güvenilmez anlatıcı için gerçek durumla söylenen arasındaki farkı ve dramatik gerekçeyi belirt. Gerekçesiz bilgi, yanlış kişiye yanıt, karşılıksız soru veya görüntüyle çelişen yön tarifi ret sebebidir.
+
+Replik kimliğinden senaryo, ses, ağız hareketi ve altyazıya tek yol kur. Konuşma bindirmesi, iç ses, dış ses ve ses köprüsünü işaretle. Kadraj dışı konuşana ekrandaki kişinin ağzını oynatma. Her satırın başı, sonu, durak ve vurgu noktasını doğrula. Sessiz görüntü, yalnız ses, sonra birleşik sürümü ayrı değerlendir.

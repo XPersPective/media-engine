@@ -1,10 +1,10 @@
 {
   "protocol": 1,
-  "next": "v16r user override: still-first. Add protected frame-only preview, physical feasibility to common and Canvas rules. Fix P06 unreachable steps with shared landing geometry, gait bounds and dense limb tests, review before video.",
-  "failing": "v16q 106-126 gaps versus leg length 50.84. Static call detection cannot verify contact.",
+  "next": "v16s user correction: common three levels of scale, location, palette and brush continuity. Reuse forest behind cottage. Shared wolf/girl projection and door clearance. Compare contact sheets before encoding.",
+  "failing": "v16r 901 substeps and 12 stills passed reach tests. Separate cottage biome and inconsistent animal scales. User wants all roles considered.",
   "dirty": "",
   "strategy": "",
-  "attempt": "c532d90e2143b965",
+  "attempt": "2b7dffaa836bdcf0",
   "repeats": 1,
   "contract": "b9ba174fe0505f4c",
   "usage": {

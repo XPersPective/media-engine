@@ -43,3 +43,27 @@ Tekrarlanan öğelerde neyin düzenli kalacağını ve hangi özelliklerin deği
 ## Fiziksel uygulanabilirlik ve hızlı ön kontrol
 
 Önce en zor etkileşimin başlangıç, en uzak erişim, yük aktarımı, temas ve bırakma karelerini üret. Aynı dünya biriminde açıklıkları, ulaşılabilir mesafeyi, destek yüzeyini, hareket süresini ve bağlı parçaların uzunluklarını karşılaştır. Bütün geçişte bağlantıların ve fiziksel sınırların korunduğunu sayısal olarak sına. Erişilemeyen hedefe yetişmek için varlığı uzatma, ölçeğini oynatma veya temas noktasını sıçratma. Kullanıcının sabitlediği ölçüleri koruyarak yerleşimi, ara desteği, hareket yolunu veya süreyi düzelt. Çelişki sürüyorsa üretimi durdur. Fonksiyon adı ve tek başarılı poz yeterli kanıt değildir. Kare denetimi geçtikten sonra hareketi, sesi ve kodlanmış çıktıyı ayrıca doğrula.
+
+## Zorunlu kalite kapıları
+
+Her işte aşağıdaki sırayı uygula. Alt ajanlara aynı güncel belgelerle birlikte karar kaydını, bağlayıcı referansları ve sürümü ver. Eksik talimatı tahminle tamamlama. Düzeltmeyi yalnız örnek sahneye gömme. Yeni bir motor da aynı kanıtı kendi ölçüm yöntemiyle sağlamalı.
+
+1. **Kapsam kapısı.** Girdiyi, korunacak özellikleri ve teslim koşullarını sabitle. Her koşula kimlik, ölçüm yöntemi, birim, kabul aralığı ve dayanak yaz. Onaydaki checks alanında bu işe özgü en riskli ilişkiyi ve nasıl sınayacağını belirt. Kullanıcı verisi, gözlem, türetilen değer ve tasarım varsayımını ayır.
+2. **Dünya kapısı.** Her önemli varlığı ve bağlantısını tek kaynaktan tanımla. Konum, yön, ölçek, erişim, malzeme, görünüş, sahiplik, ses ve izinli durumların hangilerinin değişebileceğini işaretle. Bir varlığın birden fazla temsili aynı kayda bağlı olmalı. Ortam değişmedikçe her planda baştan tasarlama.
+3. **Prova kapısı.** Hareketli görüntüde önce seçili kareler, seste kısa kesitler, sabit görselde küçük genel görünüş ve tam çözünürlüklü riskli bölge üret. Kanıtı incele, sorunu kaynağında düzelt ve aynı koşullarda tekrarla. Bağlantı, anlatı veya kimlik hatası sürerken pahalı final üretimine geçme. Zaman içindeki riskleri kısa hareket denemesiyle ayrıca doğrula.
+4. **Teslim kapısı.** Her koşula beklenen, gözlenen, kanıt dosyası, kare/örnek aralığı ve karar ekle. Kararlar GEÇTİ, RET, DOĞRULANMADI veya gerekçeli UYGULANMAZ olabilir. Kritik bir RET veya DOĞRULANMADI finali engeller. Ortalama puanla telafi etme. Kullanıcı isterse eksikleri açıkça etiketlenmiş inceleme kopyası göster.
+5. **Regresyon kapısı.** Her düzeltmede onu kullanan komşu sahneleri, diğer açıları, sesleri ve teslim biçimlerini yeniden sına. Örneğin ölçüyü değiştirince taşıma, kapı açıklığı, gölge, hız ve kadraj kanıtları geçersiz olur. En az bir bilinen hatalı girdinin reddedildiğini doğrula. Başarısız örneği ve nedenini sakla.
+
+### Üç ölçekte oran sözleşmesi
+
+| Ölçek | Önceden hesapla | Ret nedeni |
+|---|---|---|
+| Parça ve bütün | Aynı eksendeki parça boyu / bütün boyu, bağlantı konumu, dönme sınırı, değişebilen hacim ve deformasyon | Kayıp veya fazla parça, izinsiz uzama, ters bağlantı, ayrılma |
+| Varlıklar arası | Karşılaştırılabilir iki ölçünün aynı birimde oranı, destek seviyeleri, taşıyan ve taşınan arasındaki açıklık | Kamera gerekçesi olmadan oran kayması, yanlış tutuş, sığmayan yük |
+| Varlık ve mekân | Geçiş boyunca taranan hacim, açıklık, zemin, engel, adım veya mekanizma menzili ve süre | Yüzeyden geçme, desteksiz yük, erişilemeyen temas, olanaksız hız veya geçiş |
+
+Her satırı uygulanabildiği ölçekte ayrı doğrula. Ölçüm noktalarını adlandır. Toplam yüksekliği başka bir parçanın yüksekliğiyle karıştırma. Aynı derinlikte ölçek çizimi hazırla. Perspektifli görünüşte kamera dönüşümüyle beklenen ekran ölçüsünü ayrıca hesapla. Görünen kısım bütünü temsil etmiyorsa başka açı iste veya üret. Sıfır referansta oran yerine mutlak fark kullan. Her tür, yaş, nesne ve stil için aynı sayıyı dayatma. Kaynak yetersizse belirsizliği göster.
+
+### Bağımsız inceleme
+
+Üreticinin niyetini açıklamadan izleyene kim, nerede, ne yaptı, neden yaptı ve ne değişti sorularını yönelt. Yalnızca teknik ölçüm yapılmışsa anlatı ve estetiği doğrulanmış sayma. Otomatik testin kapsamı, bağımsız gözlem ve üretici beyanı ayrı tutulur. Kritik çelişkiyi belirli bir karede veya zaman aralığında yeniden gösterip çözmeden onay verme.
